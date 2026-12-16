@@ -1,26 +1,26 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
-<meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
-<meta content="no-cache" http-equiv="Pragma"/>
-<meta content="0" http-equiv="Expires"/>
-<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
-<title>Fre Haymanot Education — Attendance Table</title>
-<link href="manifest.webmanifest" rel="manifest"/>
-<meta content="#0f172a" name="theme-color"/>
-<meta content="yes" name="mobile-web-app-capable"/>
-<meta content="yes" name="apple-mobile-web-app-capable"/>
-<meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/>
-<link href="icon-192.png" rel="apple-touch-icon"/>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<style>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Fre Haymanot Education — Attendance Table</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
         body { 
             font-family: 'Inter', sans-serif;
             -webkit-tap-highlight-color: transparent;
@@ -184,279 +184,280 @@
         @media(max-width:420px){.id-layout-fields{grid-template-columns:1fr}}
         .validation-placeholder::placeholder { color: #ef4444 !important; opacity: 1; }
 </style>
+
+
+
 </head>
 <body>
-<style>
-      #fh-auth-overlay{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.88);backdrop-filter:blur(8px)}
-      #fh-auth-overlay.active{display:flex}
-      #fh-auth-card{width:min(100%,340px);padding:22px;border:1px solid rgba(148,163,184,.25);border-radius:20px;background:#111827;box-shadow:0 24px 70px rgba(0,0,0,.55)}
-      #fh-auth-card input{width:100%;box-sizing:border-box;margin-top:7px;padding:12px 13px;border-radius:10px;border:1px solid #475569;background:#0b1220;color:#fff;font-size:14px}
-      #fh-auth-submit{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#9333ea);color:#fff;font-weight:800}
-      #fh-auth-error{min-height:18px;margin-top:9px;color:#fca5a5;font-size:12px}
-    </style>
-<div aria-modal="true" class="active" id="fh-auth-overlay" role="dialog">
-<form id="fh-auth-card">
-<div style="width:46px;height:46px;margin:0 auto 13px;border-radius:14px;display:grid;place-items:center;background:rgba(99,102,241,.18);color:#a5b4fc;font-size:21px"><i class="fa-solid fa-lock"></i></div>
-<h2 style="margin:0;text-align:center;color:#fff;font-size:20px;font-weight:800">Fre Haymanot Login</h2>
-<p style="margin:6px 0 18px;text-align:center;color:#9ca3af;font-size:12px">Enter your password to sync data.</p>
-<input autocomplete="current-password" id="fh-auth-password" placeholder="Enter password" required="" type="password"/>
-<button id="fh-auth-submit" type="submit">Sign in</button><div id="fh-auth-error"></div>
-</form>
-</div>
-<div class="flex-1 overflow-y-auto relative w-full no-scrollbar pb-24" id="main-container">
-<div class="app-view px-4 pt-2 pb-20 bg-transparent" id="view-class-root">
-<h2 class="text-lg font-bold mb-3 text-white tracking-tight">Classes</h2>
-<div class="cls-icon-grid" id="class-buttons-container"></div>
-</div>
-<div class="app-view hidden px-4 pt-2 pb-20 bg-transparent" id="view-class-list">
-<div class="flex items-center mb-4">
-<button class="p-2 -ml-2 text-gray-400 hover:text-white transition-colors" onclick="showView('class-root')">
-<svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
-</button>
-<h2 class="text-lg font-bold text-white ml-2 tracking-tight" id="class-list-title">Class</h2>
-</div>
-<div class="space-y-3" id="class-students-container"></div>
-</div>
-<div class="app-view hidden px-2 pt-2 pb-20 bg-transparent" id="view-student-detail">
-<div class="flex items-center mb-4">
-<button class="p-2 -ml-2 text-gray-400 hover:text-white transition-colors" onclick="backFromStudentDetail()">
-<svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
-</button>
-<h2 class="text-lg font-bold text-white ml-2 tracking-tight">Student ID</h2>
-</div>
-<div class="bg-gray-800/80 backdrop-blur-md border border-gray-700 shadow-xl rounded-3xl p-3 flex flex-col items-center" id="student-id-card"></div>
-</div>
-<!-- TAB 2: ATTENDANCE VIEWS -->
-<div class="app-view hidden px-4 pt-2 pb-20 bg-transparent" id="view-attendance-root">
-<h2 class="text-lg font-bold mb-3 text-white tracking-tight">Fre Haymanot Education</h2>
-<div aria-hidden="true" class="hidden" id="attendance-mode-actions"></div>
-<div class="hidden" id="attendance-class-picker">
-<div class="flex items-center gap-2 mb-3">
-<button class="p-2 -ml-2 text-gray-400" onclick="backToAttendanceModes()" type="button"><i class="fa-solid fa-arrow-left"></i></button>
-<h3 class="font-bold text-white" id="attendance-class-picker-title">Select Class</h3>
-</div>
-<div class="cls-icon-grid" id="attendance-buttons-container"></div>
-</div>
-</div>
-<div class="app-view hidden px-4 pt-2 pb-20 bg-transparent" id="view-attendance-list">
-<div class="flex items-center mb-4">
-<button class="p-2 -ml-2 text-gray-400 hover:text-white transition-colors" onclick="showView('attendance-root')">
-<svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
-</button>
-<h2 class="text-lg font-bold text-white ml-2 tracking-tight" id="attendance-list-title">Attendance</h2>
-<div class="att-countdown" id="att-countdown"><span id="att-countdown-num">1:00</span><span class="att-countdown-min">left</span></div>
-</div>
-<div class="att-toolbar">
-<div class="fri-btn-col" id="att-scan-col">
-<button class="fri-btn" id="att-scan-btn" onclick="onScanBtnClick()"><i class="fa-solid fa-qrcode"></i></button>
-<span class="fri-btn-label" id="att-scan-label">Scan</span>
-</div>
-<div class="fri-btn-col">
-<button class="fri-btn" onclick="openHistoryModal()"><i class="fa-solid fa-clock-rotate-left"></i></button>
-<span class="fri-btn-label">History</span>
-</div>
-<div class="fri-btn-col">
-<button class="fri-btn" onclick="openExportModal('live')"><i class="fa-solid fa-download"></i></button>
-<span class="fri-btn-label">Download</span>
-</div>
-<div class="fri-btn-col">
-<button class="fri-btn" onclick="onArchiveClick()"><i class="fa-solid fa-box-archive"></i></button>
-<span class="fri-btn-label">Archive</span>
-</div>
-<div class="fri-btn-col" id="updated-mark-col">
-<button class="fri-btn" onclick="openUpdatedRecords('mark')"><i class="fa-solid fa-pen-to-square"></i></button>
-<span class="fri-btn-label">Updated Mark</span>
-</div>
-<div class="fri-btn-col hidden" id="updated-attendance-col">
-<button class="fri-btn" onclick="openUpdatedRecords('attendance')"><i class="fa-solid fa-user-check"></i></button>
-<span class="fri-btn-label">Updated</span>
-</div>
-<div class="fri-btn-col" id="att-time-change-col" style="position:relative">
-<button aria-label="Change attendance time" class="fri-btn small" onclick="toggleAttendanceTimePopup(event)" type="button"><i class="fa-solid fa-stopwatch"></i></button>
-<span class="fri-btn-label">Time</span>
-<div class="hidden" id="att-time-popup" style="position:absolute;right:0;top:58px;z-index:180;min-width:145px;padding:9px;background:#111827;border:1px solid #475569;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)">
-<div class="text-xs text-gray-300 font-bold mb-2" id="att-time-popup-title">Class time</div>
-<button class="w-full text-left text-sm text-white px-3 py-2 rounded-lg hover:bg-indigo-600" onclick="setAttendanceClassDuration(3600)" type="button">1 hour</button>
-<button class="w-full text-left text-sm text-white px-3 py-2 rounded-lg hover:bg-indigo-600" onclick="setAttendanceClassDuration(7200)" type="button">2 hours</button>
-</div>
-</div>
-</div>
-<p class="hidden" id="attendance-mark-hint"></p>
-<div class="att-table-container">
-<table class="att-table">
-<thead>
-<tr>
-<th>#</th><th>Full Name</th><th>Gender</th>
-<th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th><th>M7</th><th>M8</th><th>M9</th><th>M10</th>
-<th>M11</th><th>M12</th><th>M13</th><th>M14</th><th>M15</th><th>M16</th><th>M17</th><th>M18</th><th>M19</th><th>M20</th>
-<th>M21</th><th>M22</th><th>M23</th><th>M24</th><th>M25</th><th>M26</th>
-<th>TM</th><th>%</th>
-</tr>
-</thead>
-<tbody id="attendance-table-body"></tbody>
-</table>
-</div>
-</div>
-<!-- TAB 3: NEW REGISTRATION FORM -->
-<div class="app-view hidden px-4 pt-2 pb-20 bg-transparent" id="view-new-root">
-<div class="flex items-center justify-between mb-3"><h2 class="text-lg font-bold text-white tracking-tight">Register</h2><button class="hidden bg-gray-700 hover:bg-gray-600 text-white text-sm font-semibold px-4 py-2 rounded-lg" id="edit-cancel-btn" onclick="cancelEditStudent()">Cancel</button></div>
-<div class="space-y-4 fade-in" id="form-step-1">
-<div class="flex items-center justify-between mb-2"><span class="text-sm font-semibold text-gray-400">Step 1 of 2</span></div>
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Church Name</label><input class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-church" placeholder="" type="text" value="Fre Haymanot"/></div>
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Christ Name</label><input class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-christ" placeholder="" type="text"/></div>
-<div class="grid grid-cols-2 gap-4">
-<div><label class="block text-sm font-medium text-gray-300 mb-1">First Name</label><input autocomplete="given-name" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-first" placeholder="" type="text"/><p aria-live="polite" class="hidden mt-1 text-xs text-red-400" id="first-name-error"></p></div>
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Last Name</label><input autocomplete="family-name" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-last" placeholder="" type="text"/><p aria-live="polite" class="hidden mt-1 text-xs text-red-400" id="last-name-error"></p></div>
-</div>
-<button class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-4 rounded-xl mt-6 active:scale-[0.98] shadow-lg shadow-indigo-500/30 transition-all" onclick="goToStep(2)">Next</button>
-</div>
-<div class="space-y-4 hidden fade-in" id="form-step-2">
-<div class="flex items-center justify-between mb-2"><span class="text-sm font-semibold text-gray-400">Step 2 of 2</span></div>
-<div class="grid grid-cols-2 gap-4">
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Age</label><input class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-age" placeholder="" type="number"/></div>
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Sex</label>
-<div class="relative"><input autocomplete="off" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100 cursor-pointer" id="inp-sex" onclick="toggleSexPicker(event)" placeholder="" readonly="" type="text"/>
-<div class="hidden absolute z-50 left-0 right-0 top-full mt-2 p-2 rounded-xl border border-gray-600 bg-gray-900 shadow-2xl grid grid-cols-2 gap-2" id="sex-picker"><button class="class-choice" onclick="chooseSex('Male',event)" type="button">Male</button><button class="class-choice" onclick="chooseSex('Female',event)" type="button">Female</button></div></div></div>
-</div>
-<div class="mt-2"><label class="block text-sm font-medium text-gray-300 mb-1">Phone Number</label><input class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-phone" placeholder="" type="tel"/></div>
-<div class="grid grid-cols-2 gap-4 mt-2">
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Emergency Name</label><input class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-emer-name" placeholder="" type="text"/></div>
-<div><label class="block text-sm font-medium text-gray-300 mb-1">Emer. Phone</label><input class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100" id="inp-emer-phone" placeholder="" type="tel"/></div>
-</div>
-<div class="mt-4">
-<label class="block text-sm font-medium text-gray-300 mb-2">Profile Picture</label>
-<div class="flex gap-3">
-<button class="flex-1 py-3 px-4 bg-gray-800/70 backdrop-blur-sm text-gray-200 font-medium rounded-xl border border-gray-700 shadow-sm active:bg-gray-700 transition-all flex items-center justify-center gap-2" onclick="document.getElementById('inp-file').click()"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg> Choose File</button>
-<button class="flex-1 py-3 px-4 bg-gray-800/70 backdrop-blur-sm text-gray-200 font-medium rounded-xl border border-gray-700 shadow-sm active:bg-gray-700 transition-all flex items-center justify-center gap-2" onclick="document.getElementById('inp-camera').click()"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path><path d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg> Camera</button>
-</div>
-<input accept="image/*" class="hidden" id="inp-file" onchange="handleImageSelect(event)" type="file"/>
-<input accept="image/*" capture="environment" class="hidden" id="inp-camera" onchange="handleImageSelect(event)" type="file"/>
-<div class="mt-3 hidden justify-center w-full h-32 bg-gray-900/50 rounded-xl overflow-hidden border border-gray-700 shadow-sm" id="img-preview-box"><img class="h-full object-cover" id="img-preview" src=""/></div>
-</div>
-<div class="mt-4"><label class="block text-sm font-medium text-gray-300 mb-1">Class</label>
-<div class="relative"><input autocomplete="off" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100 cursor-pointer" id="inp-class" onclick="toggleClassPicker(event)" placeholder="" readonly="" type="text"/>
-<div class="hidden absolute z-50 left-0 right-0 top-full mt-2 p-2 rounded-xl border border-gray-600 bg-gray-900 shadow-2xl grid grid-cols-4 gap-2" id="class-picker"><button class="class-choice" onclick="chooseClass(1,event)" type="button">1</button><button class="class-choice" onclick="chooseClass(2,event)" type="button">2</button><button class="class-choice" onclick="chooseClass(3,event)" type="button">3</button><button class="class-choice" onclick="chooseClass(4,event)" type="button">4</button><button class="class-choice" onclick="chooseClass(5,event)" type="button">5</button><button class="class-choice" onclick="chooseClass(6,event)" type="button">6</button><button class="class-choice" onclick="chooseClass(7,event)" type="button">7</button><button class="class-choice" onclick="chooseClass(8,event)" type="button">8</button></div></div></div>
-<div class="flex gap-3 mt-6">
-<button class="w-1/3 bg-gray-700/60 backdrop-blur-sm text-white font-semibold py-4 rounded-xl border border-gray-600 shadow-sm active:bg-gray-600 transition-all" onclick="goToStep(1)">Back</button>
-<button class="w-2/3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-4 rounded-xl active:scale-[0.98] shadow-lg shadow-indigo-500/30 transition-all" onclick="finishRegistration()" type="button">Finish</button>
-</div>
-</div>
-</div>
-<div class="app-view hidden px-4 pt-4 pb-28 bg-transparent" id="view-settings">
-<div class="flex items-center justify-between mb-5">
-<div><h2 class="text-xl font-bold text-white">Settings</h2><p class="text-xs text-gray-400 mt-1">Fre Haymanot app settings</p></div>
-<button class="p-2 rounded-xl bg-white/10 text-white" onclick="backFromSettings()" type="button"><i class="fa-solid fa-arrow-left"></i></button>
-</div>
-</div></div>
-<div id="camera-modal">
-<video autoplay="" id="camera-feed" muted="" playsinline=""></video>
-<canvas id="camera-canvas" style="display:none"></canvas>
-<div id="cam-countdown"><span id="cam-countdown-num">0:15</span></div>
-<button class="cam-close-btn" onclick="closeCam()"><i class="fa-solid fa-xmark"></i></button>
-<div style="position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:center;gap:40px;z-index:10;">
-<button class="cam-action-btn" onclick="document.getElementById('qr-hidden-input').click()" title="Upload QR Image"><i class="fa-solid fa-paperclip"></i></button>
-</div>
-<div id="cam-toast"></div>
-</div>
-<input accept="image/*" id="qr-hidden-input" style="display:none" type="file"/>
-<img alt="" id="process-image" style="display:none"/>
-<div class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50 transition-opacity" id="customModal">
-<div class="bg-gray-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl transform scale-95 transition-transform duration-300 border border-gray-700" id="modalContent">
-<div class="text-indigo-400 font-bold text-lg mb-2 flex items-center space-x-2" id="modalTitle"><span>Notice</span></div>
-<p class="text-gray-300 text-sm mb-6" id="modalMessage">Message content goes here.</p>
-<button class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 rounded-2xl transition duration-150" onclick="hideModal()">OK</button>
-</div>
-</div>
-<!-- ID Preview (display before download) — reference-page structure, zoom-stable -->
-<div id="id-preview-overlay">
-<div class="overlay-bg" onclick="closeIDPreview()"></div>
-<div class="idp-content">
-<div class="idp-cards-holder" id="idp-cards-holder">
-<div class="idp-scale-wrap" id="id-preview-stage"></div>
-</div>
-<div class="idp-actions" id="idp-actions-row">
-<button class="idp-btn idp-btn-close" onclick="closeIDPreview()"><i class="fa-solid fa-xmark"></i> Close</button>
-<button class="idp-btn idp-btn-next" onclick="nextIDPreview()"><i class="fa-solid fa-arrow-right"></i> Next</button>
-</div>
-</div>
-</div>
-<!-- Friday-style: App Toast -->
-<div id="app-toast"></div>
-<!-- Friday-style: Confirm Modal -->
-<div class="fri-modal" id="confirm-modal" style="z-index:320">
-<div class="fri-modal-box" style="max-width:360px;text-align:center">
-<h3 id="confirm-title" style="margin-bottom:10px">Confirm</h3>
-<p id="confirm-msg" style="color:#d1d5db;font-size:.92rem;line-height:1.5"></p>
-<div class="fri-modal-btns">
-<button class="fri-modal-btn fri-btn-cancel" id="confirm-no">No</button>
-<button class="fri-modal-btn fri-btn-primary" id="confirm-yes">Yes</button>
-</div>
-</div>
-</div>
-<!-- Friday-style: Archive Title Modal -->
-<div class="fri-modal" id="archive-title-modal" style="z-index:300">
-<div class="fri-modal-box" style="max-width:360px">
-<h3>Save History</h3>
-<input id="archive-title-input" placeholder="Enter List Title" type="text"/>
-<div class="fri-modal-btns">
-<button class="fri-modal-btn fri-btn-cancel" id="archive-cancel-btn">Cancel</button>
-<button class="fri-modal-btn fri-btn-primary" id="archive-save-btn">Save</button>
-</div>
-</div>
-</div>
-<!-- Friday-style: Export Modal -->
-<div class="fri-modal" id="export-title-modal" style="z-index:300">
-<div class="fri-modal-box" style="max-width:380px">
-<h3 id="export-header">Export Document</h3>
-<div id="export-main-inputs">
-<input autocomplete="off" id="doc-page-title" placeholder="Enter Page Title" type="text"/>
-<input autocomplete="off" id="doc-file-title" placeholder="Enter File Name" style="margin-top:10px" type="text"/>
-</div>
-<input id="doc-percent-filter" max="100" min="0" placeholder="Min Percentage (e.g. 50)" style="margin-top:10px" type="number" value="0"/>
-<div class="fri-modal-btns">
-<button class="fri-modal-btn fri-btn-cancel" id="export-cancel-btn">Cancel</button>
-<button class="fri-modal-btn fri-btn-primary" id="export-download-btn">Download</button>
-</div>
-</div>
-</div>
-<!-- Friday-style: History Modal -->
-<div class="fri-modal" id="history-modal">
-<div class="fri-modal-box" style="width:95%;max-width:760px;height:85vh;display:flex;flex-direction:column;padding:18px">
-<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding-bottom:10px">
-<button class="fri-clear-btn hidden" id="clear-all-history-btn"><i class="fa-solid fa-trash-can"></i> Clear All</button>
-<span style="color:#e5e7eb;font-weight:600">History</span>
-<button class="fri-x" id="history-close-btn">×</button>
-</div>
-<div class="history-list" id="history-list-container"></div>
-</div>
-</div>
-<!-- Friday-style: History View Modal -->
-<div class="fri-modal" id="history-view-modal" style="z-index:250">
-<div class="fri-modal-box" style="width:95%;max-width:900px;height:90vh;padding:0;display:flex;flex-direction:column;overflow:hidden;background:#0b0b0b">
-<div style="padding:14px 18px;background:#111;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
-<span id="h-view-title" style="color:#fff;font-weight:600"></span>
-<button class="fri-x" id="history-view-close-btn">×</button>
-</div>
-<div id="history-table-container" style="flex:1;overflow:auto"></div>
-</div>
 
-<!-- Circular Attendance Table toggle: bottom of the page -->
-<button aria-label="View Attendance Table" class="attendance-table-fab" id="attendance-table-fab" onclick="toggleAttendanceTableFab()" style="display:none" title="View Attendance Table" type="button">
-<i class="fa-solid fa-clipboard-check" id="attendance-table-fab-icon"></i>
-</button>
-<!-- Navigation hidden in the Attendance-only edition -->
-<div class="hidden">
-<button class="w-14 h-14 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg flex items-center justify-center active:scale-90 transition-transform" id="nav-class" onclick="switchNavTab('class')" style="display:none">
-<i class="fa-solid fa-chalkboard-user text-xl"></i>
-</button>
-<button class="w-14 h-14 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-300 shadow-lg flex items-center justify-center active:scale-90 transition-transform" id="nav-attendance" onclick="switchNavTab('attendance')">
-<i class="fa-solid fa-clipboard-check text-xl"></i>
-</button>
-<button class="w-14 h-14 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-300 shadow-lg flex items-center justify-center active:scale-90 transition-transform" id="nav-new" onclick="switchNavTab('new')" style="display:none">
-<i class="fa-solid fa-user-plus text-xl"></i>
-</button>
+    <div class="flex-1 overflow-y-auto relative w-full no-scrollbar pb-24" id="main-container">
+        
+        <div id="view-class-root" class="app-view px-4 pt-2 pb-20 bg-transparent">
+            <h2 class="text-lg font-bold mb-3 text-white tracking-tight">Classes</h2>
+            <div class="cls-icon-grid" id="class-buttons-container"></div>
+        </div>
 
-</div>
+        <div id="view-class-list" class="app-view hidden px-4 pt-2 pb-20 bg-transparent">
+            <div class="flex items-center mb-4">
+                <button onclick="showView('class-root')" class="p-2 -ml-2 text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <h2 id="class-list-title" class="text-lg font-bold text-white ml-2 tracking-tight">Class</h2>
+            </div>
+            <div id="class-students-container" class="space-y-3"></div>
+        </div>
+
+        <div id="view-student-detail" class="app-view hidden px-2 pt-2 pb-20 bg-transparent">
+            <div class="flex items-center mb-4">
+                <button onclick="backFromStudentDetail()" class="p-2 -ml-2 text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <h2 class="text-lg font-bold text-white ml-2 tracking-tight">Student ID</h2>
+            </div>
+            <div id="student-id-card" class="bg-gray-800/80 backdrop-blur-md border border-gray-700 shadow-xl rounded-3xl p-3 flex flex-col items-center"></div>
+        </div>
+
+        <!-- TAB 2: ATTENDANCE VIEWS -->
+        <div id="view-attendance-root" class="app-view hidden px-4 pt-2 pb-20 bg-transparent">
+            <h2 class="text-lg font-bold mb-3 text-white tracking-tight">Fre Haymanot Education</h2>
+            <div id="attendance-mode-actions" class="hidden" aria-hidden="true"></div>
+            <div id="attendance-class-picker" class="hidden">
+                <div class="flex items-center gap-2 mb-3">
+                    <button type="button" onclick="backToAttendanceModes()" class="p-2 -ml-2 text-gray-400"><i class="fa-solid fa-arrow-left"></i></button>
+                    <h3 id="attendance-class-picker-title" class="font-bold text-white">Select Class</h3>
+                </div>
+                <div class="cls-icon-grid" id="attendance-buttons-container"></div>
+            </div>
+        </div>
+
+        <div id="view-attendance-list" class="app-view hidden px-4 pt-2 pb-20 bg-transparent">
+            <div class="flex items-center mb-4">
+                <button onclick="showView('attendance-root')" class="p-2 -ml-2 text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <h2 id="attendance-list-title" class="text-lg font-bold text-white ml-2 tracking-tight">Attendance</h2>
+                <div id="att-countdown" class="att-countdown"><span id="att-countdown-num">1:00</span><span class="att-countdown-min">left</span></div>
+            </div>
+            <div class="att-toolbar">
+                <div class="fri-btn-col" id="att-scan-col">
+                    <button class="fri-btn" id="att-scan-btn" onclick="onScanBtnClick()"><i class="fa-solid fa-qrcode"></i></button>
+                    <span class="fri-btn-label" id="att-scan-label">Scan</span>
+                </div>
+                <div class="fri-btn-col">
+                    <button class="fri-btn" onclick="openHistoryModal()"><i class="fa-solid fa-clock-rotate-left"></i></button>
+                    <span class="fri-btn-label">History</span>
+                </div>
+                <div class="fri-btn-col">
+                    <button class="fri-btn" onclick="openExportModal('live')"><i class="fa-solid fa-download"></i></button>
+                    <span class="fri-btn-label">Download</span>
+                </div>
+                <div class="fri-btn-col">
+                    <button class="fri-btn" onclick="onArchiveClick()"><i class="fa-solid fa-box-archive"></i></button>
+                    <span class="fri-btn-label">Archive</span>
+                </div>
+                <div class="fri-btn-col" id="updated-mark-col">
+                    <button class="fri-btn" onclick="openUpdatedRecords('mark')"><i class="fa-solid fa-pen-to-square"></i></button>
+                    <span class="fri-btn-label">Updated Mark</span>
+                </div>
+                <div class="fri-btn-col hidden" id="updated-attendance-col">
+                    <button class="fri-btn" onclick="openUpdatedRecords('attendance')"><i class="fa-solid fa-user-check"></i></button>
+                    <span class="fri-btn-label">Updated</span>
+                </div>
+                <div class="fri-btn-col" id="att-time-change-col" style="position:relative">
+                    <button class="fri-btn small" type="button" onclick="toggleAttendanceTimePopup(event)" aria-label="Change attendance time"><i class="fa-solid fa-stopwatch"></i></button>
+                    <span class="fri-btn-label">Time</span>
+                    <div id="att-time-popup" class="hidden" style="position:absolute;right:0;top:58px;z-index:180;min-width:145px;padding:9px;background:#111827;border:1px solid #475569;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)">
+                        <div class="text-xs text-gray-300 font-bold mb-2" id="att-time-popup-title">Class time</div>
+                        <button type="button" onclick="setAttendanceClassDuration(3600)" class="w-full text-left text-sm text-white px-3 py-2 rounded-lg hover:bg-indigo-600">1 hour</button>
+                        <button type="button" onclick="setAttendanceClassDuration(7200)" class="w-full text-left text-sm text-white px-3 py-2 rounded-lg hover:bg-indigo-600">2 hours</button>
+                    </div>
+                </div>
+
+            </div>
+            <p id="attendance-mark-hint" class="hidden"></p>
+            <div class="att-table-container">
+                <table class="att-table">
+                    <thead>
+                        <tr>
+                            <th>#</th><th>Full Name</th><th>Gender</th>
+                            <th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th><th>M7</th><th>M8</th><th>M9</th><th>M10</th>
+                            <th>M11</th><th>M12</th><th>M13</th><th>M14</th><th>M15</th><th>M16</th><th>M17</th><th>M18</th><th>M19</th><th>M20</th>
+                            <th>M21</th><th>M22</th><th>M23</th><th>M24</th><th>M25</th><th>M26</th>
+                            <th>TM</th><th>%</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendance-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: NEW REGISTRATION FORM -->
+        <div id="view-new-root" class="app-view hidden px-4 pt-2 pb-20 bg-transparent">
+            <div class="flex items-center justify-between mb-3"><h2 class="text-lg font-bold text-white tracking-tight">Register</h2><button id="edit-cancel-btn" onclick="cancelEditStudent()" class="hidden bg-gray-700 hover:bg-gray-600 text-white text-sm font-semibold px-4 py-2 rounded-lg">Cancel</button></div>
+            <div id="form-step-1" class="space-y-4 fade-in">
+                <div class="flex items-center justify-between mb-2"><span class="text-sm font-semibold text-gray-400">Step 1 of 2</span></div>
+                <div><label class="block text-sm font-medium text-gray-300 mb-1">Church Name</label><input type="text" id="inp-church" value="Fre Haymanot" placeholder="" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"></div>
+                <div><label class="block text-sm font-medium text-gray-300 mb-1">Christ Name</label><input type="text" id="inp-christ" placeholder="" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-medium text-gray-300 mb-1">First Name</label><input type="text" id="inp-first" placeholder="" autocomplete="given-name" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"><p id="first-name-error" class="hidden mt-1 text-xs text-red-400" aria-live="polite"></p></div>
+                    <div><label class="block text-sm font-medium text-gray-300 mb-1">Last Name</label><input type="text" id="inp-last" placeholder="" autocomplete="family-name" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"><p id="last-name-error" class="hidden mt-1 text-xs text-red-400" aria-live="polite"></p></div>
+                </div>
+                <button onclick="goToStep(2)" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-4 rounded-xl mt-6 active:scale-[0.98] shadow-lg shadow-indigo-500/30 transition-all">Next</button>
+            </div>
+            <div id="form-step-2" class="space-y-4 hidden fade-in">
+                <div class="flex items-center justify-between mb-2"><span class="text-sm font-semibold text-gray-400">Step 2 of 2</span></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-medium text-gray-300 mb-1">Age</label><input type="number" id="inp-age" placeholder="" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"></div>
+                    <div><label class="block text-sm font-medium text-gray-300 mb-1">Sex</label>
+                        <div class="relative"><input type="text" id="inp-sex" readonly autocomplete="off" placeholder="" onclick="toggleSexPicker(event)" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100 cursor-pointer">
+                        <div id="sex-picker" class="hidden absolute z-50 left-0 right-0 top-full mt-2 p-2 rounded-xl border border-gray-600 bg-gray-900 shadow-2xl grid grid-cols-2 gap-2"><button type="button" onclick="chooseSex('Male',event)" class="class-choice">Male</button><button type="button" onclick="chooseSex('Female',event)" class="class-choice">Female</button></div></div></div>
+                </div>
+                <div class="mt-2"><label class="block text-sm font-medium text-gray-300 mb-1">Phone Number</label><input type="tel" id="inp-phone" placeholder="" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"></div>
+                <div class="grid grid-cols-2 gap-4 mt-2">
+                    <div><label class="block text-sm font-medium text-gray-300 mb-1">Emergency Name</label><input type="text" id="inp-emer-name" placeholder="" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"></div>
+                    <div><label class="block text-sm font-medium text-gray-300 mb-1">Emer. Phone</label><input type="tel" id="inp-emer-phone" placeholder="" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100"></div>
+                </div>
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-300 mb-2">Profile Picture</label>
+                    <div class="flex gap-3">
+                        <button onclick="document.getElementById('inp-file').click()" class="flex-1 py-3 px-4 bg-gray-800/70 backdrop-blur-sm text-gray-200 font-medium rounded-xl border border-gray-700 shadow-sm active:bg-gray-700 transition-all flex items-center justify-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> Choose File</button>
+                        <button onclick="document.getElementById('inp-camera').click()" class="flex-1 py-3 px-4 bg-gray-800/70 backdrop-blur-sm text-gray-200 font-medium rounded-xl border border-gray-700 shadow-sm active:bg-gray-700 transition-all flex items-center justify-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> Camera</button>
+                    </div>
+                    <input type="file" id="inp-file" accept="image/*" class="hidden" onchange="handleImageSelect(event)">
+                    <input type="file" id="inp-camera" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelect(event)">
+                    <div id="img-preview-box" class="mt-3 hidden justify-center w-full h-32 bg-gray-900/50 rounded-xl overflow-hidden border border-gray-700 shadow-sm"><img id="img-preview" src="" class="h-full object-cover"></div>
+                </div>
+                <div class="mt-4"><label class="block text-sm font-medium text-gray-300 mb-1">Class</label>
+                    <div class="relative"><input type="text" id="inp-class" readonly autocomplete="off" placeholder="" onclick="toggleClassPicker(event)" class="w-full bg-gray-800/70 backdrop-blur-sm border border-gray-700 shadow-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-100 cursor-pointer">
+                    <div id="class-picker" class="hidden absolute z-50 left-0 right-0 top-full mt-2 p-2 rounded-xl border border-gray-600 bg-gray-900 shadow-2xl grid grid-cols-4 gap-2"><button type="button" onclick="chooseClass(1,event)" class="class-choice">1</button><button type="button" onclick="chooseClass(2,event)" class="class-choice">2</button><button type="button" onclick="chooseClass(3,event)" class="class-choice">3</button><button type="button" onclick="chooseClass(4,event)" class="class-choice">4</button><button type="button" onclick="chooseClass(5,event)" class="class-choice">5</button><button type="button" onclick="chooseClass(6,event)" class="class-choice">6</button><button type="button" onclick="chooseClass(7,event)" class="class-choice">7</button><button type="button" onclick="chooseClass(8,event)" class="class-choice">8</button></div></div></div>
+                <div class="flex gap-3 mt-6">
+                    <button onclick="goToStep(1)" class="w-1/3 bg-gray-700/60 backdrop-blur-sm text-white font-semibold py-4 rounded-xl border border-gray-600 shadow-sm active:bg-gray-600 transition-all">Back</button>
+                    <button type="button" onclick="finishRegistration()" class="w-2/3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-4 rounded-xl active:scale-[0.98] shadow-lg shadow-indigo-500/30 transition-all">Finish</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="camera-modal">
+        <video id="camera-feed" autoplay playsinline muted></video>
+        <canvas id="camera-canvas" style="display:none"></canvas>
+        <div id="cam-countdown"><span id="cam-countdown-num">0:15</span></div>
+        <button class="cam-close-btn" onclick="closeCam()"><i class="fa-solid fa-xmark"></i></button>
+        <div style="position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:center;gap:40px;z-index:10;">
+            <button class="cam-action-btn" onclick="document.getElementById('qr-hidden-input').click()" title="Upload QR Image"><i class="fa-solid fa-paperclip"></i></button>
+        </div>
+        <div id="cam-toast"></div>
+    </div>
+    <input type="file" id="qr-hidden-input" accept="image/*" style="display:none">
+    <img id="process-image" alt="" style="display:none">
+
+    <div id="customModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50 transition-opacity">
+        <div class="bg-gray-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl transform scale-95 transition-transform duration-300 border border-gray-700" id="modalContent">
+            <div id="modalTitle" class="text-indigo-400 font-bold text-lg mb-2 flex items-center space-x-2"><span>Notice</span></div>
+            <p id="modalMessage" class="text-gray-300 text-sm mb-6">Message content goes here.</p>
+            <button onclick="hideModal()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 rounded-2xl transition duration-150">OK</button>
+        </div>
+    </div>
+
+    <!-- ID Preview (display before download) — reference-page structure, zoom-stable -->
+    <div id="id-preview-overlay">
+        <div class="overlay-bg" onclick="closeIDPreview()"></div>
+        <div class="idp-content">
+            <div class="idp-cards-holder" id="idp-cards-holder">
+                <div class="idp-scale-wrap" id="id-preview-stage"></div>
+            </div>
+            <div class="idp-actions" id="idp-actions-row">
+                <button class="idp-btn idp-btn-close" onclick="closeIDPreview()"><i class="fa-solid fa-xmark"></i> Close</button>
+                <button class="idp-btn idp-btn-next" onclick="nextIDPreview()"><i class="fa-solid fa-arrow-right"></i> Next</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Friday-style: App Toast -->
+    <div id="app-toast"></div>
+
+    <!-- Friday-style: Confirm Modal -->
+    <div id="confirm-modal" class="fri-modal" style="z-index:320">
+        <div class="fri-modal-box" style="max-width:360px;text-align:center">
+            <h3 id="confirm-title" style="margin-bottom:10px">Confirm</h3>
+            <p id="confirm-msg" style="color:#d1d5db;font-size:.92rem;line-height:1.5"></p>
+            <div class="fri-modal-btns">
+                <button id="confirm-no" class="fri-modal-btn fri-btn-cancel">No</button>
+                <button id="confirm-yes" class="fri-modal-btn fri-btn-primary">Yes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Friday-style: Archive Title Modal -->
+    <div id="archive-title-modal" class="fri-modal" style="z-index:300">
+        <div class="fri-modal-box" style="max-width:360px">
+            <h3>Save History</h3>
+            <input type="text" id="archive-title-input" placeholder="Enter List Title">
+            <div class="fri-modal-btns">
+                <button id="archive-cancel-btn" class="fri-modal-btn fri-btn-cancel">Cancel</button>
+                <button id="archive-save-btn" class="fri-modal-btn fri-btn-primary">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Friday-style: Export Modal -->
+    <div id="export-title-modal" class="fri-modal" style="z-index:300">
+        <div class="fri-modal-box" style="max-width:380px">
+            <h3 id="export-header">Export Document</h3>
+            <div id="export-main-inputs">
+                <input type="text" id="doc-page-title" placeholder="Enter Page Title" autocomplete="off">
+                <input type="text" id="doc-file-title" placeholder="Enter File Name" autocomplete="off" style="margin-top:10px">
+            </div>
+            <input type="number" id="doc-percent-filter" placeholder="Min Percentage (e.g. 50)" value="0" min="0" max="100" style="margin-top:10px">
+            <div class="fri-modal-btns">
+                <button id="export-cancel-btn" class="fri-modal-btn fri-btn-cancel">Cancel</button>
+                <button id="export-download-btn" class="fri-modal-btn fri-btn-primary">Download</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Friday-style: History Modal -->
+    <div id="history-modal" class="fri-modal">
+        <div class="fri-modal-box" style="width:95%;max-width:760px;height:85vh;display:flex;flex-direction:column;padding:18px">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding-bottom:10px">
+                <button class="fri-clear-btn hidden" id="clear-all-history-btn"><i class="fa-solid fa-trash-can"></i> Clear All</button>
+                <span style="color:#e5e7eb;font-weight:600">History</span>
+                <button class="fri-x" id="history-close-btn">&times;</button>
+            </div>
+            <div id="history-list-container" class="history-list"></div>
+        </div>
+    </div>
+
+    <!-- Friday-style: History View Modal -->
+    <div id="history-view-modal" class="fri-modal" style="z-index:250">
+        <div class="fri-modal-box" style="width:95%;max-width:900px;height:90vh;padding:0;display:flex;flex-direction:column;overflow:hidden;background:#0b0b0b">
+            <div style="padding:14px 18px;background:#111;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
+                <span id="h-view-title" style="color:#fff;font-weight:600"></span>
+                <button class="fri-x" id="history-view-close-btn">&times;</button>
+            </div>
+            <div id="history-table-container" style="flex:1;overflow:auto"></div>
+        </div>
+    </div>
+
+    <!-- Circular Attendance Table toggle: bottom of the page -->
+    <button id="attendance-table-fab" type="button" class="attendance-table-fab" onclick="toggleAttendanceTableFab()" aria-label="View Attendance Table" title="View Attendance Table" style="display:none">
+        <i id="attendance-table-fab-icon" class="fa-solid fa-clipboard-check"></i>
+    </button>
+
+    <!-- Navigation hidden in the Attendance-only edition -->
+    <div class="hidden">
+        <button id="nav-class" style="display:none" onclick="switchNavTab('class')" class="w-14 h-14 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg flex items-center justify-center active:scale-90 transition-transform">
+            <i class="fa-solid fa-chalkboard-user text-xl"></i>
+        </button>
+        <button id="nav-attendance" onclick="switchNavTab('attendance')" class="w-14 h-14 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-300 shadow-lg flex items-center justify-center active:scale-90 transition-transform">
+            <i class="fa-solid fa-clipboard-check text-xl"></i>
+        </button>
+        <button id="nav-new" style="display:none" onclick="switchNavTab('new')" class="w-14 h-14 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-300 shadow-lg flex items-center justify-center active:scale-90 transition-transform">
+            <i class="fa-solid fa-user-plus text-xl"></i>
+        </button>
+    </div>
+
+    
 <script>
         // This standalone app has its own storage namespace, separate from Fre Haymanot Mezmur and v25.
         const localStorage = {
@@ -557,10 +558,7 @@
         const ID_PAGE_STACK_H = ID_PAGE_H;
 
         // ---- Shared ID card HTML builders (page = enlarged ID_LAYOUT_preview, preview = compact ID_LAYOUT_preview) ----
-        function idQRData(student) { return `ID: ${student.id}
-Name: ${student.firstName} ${student.lastName}
-Class: ${student.className}
-Phone: ${student.phone || 'N/A'}`; }
+        function idQRData(student) { return `ID: ${student.id}\nName: ${student.firstName} ${student.lastName}\nClass: ${student.className}\nPhone: ${student.phone || 'N/A'}`; }
         function renderQrInto(containerEl, student, size, layout = ID_LAYOUT) {
             if (!containerEl) return;
             const q = layout.qrCode;
@@ -2488,14 +2486,11 @@ Phone: ${student.phone || 'N/A'}`; }
             try {
                 const fa = await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js");
                 const fdb = await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js");
-                const fAuth = await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js");
                 const app = fa.initializeApp(firebaseConfig, 'FreHaymanotEducationAttendance');
                 const db = fdb.getDatabase(app);
-                const auth = fAuth.getAuth(app);
                 try { const fan = await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-analytics.js"); fan.getAnalytics(app); } catch (e) { /* analytics is optional */ }
                 fb = {
-                    ref: fdb.ref, push: fdb.push, onValue: fdb.onValue, remove: fdb.remove, get: fdb.get, set: fdb.set, db, auth,
-                    signInWithEmailAndPassword: fAuth.signInWithEmailAndPassword, signOut: fAuth.signOut, onAuthStateChanged: fAuth.onAuthStateChanged,
+                    ref: fdb.ref, push: fdb.push, onValue: fdb.onValue, remove: fdb.remove, get: fdb.get, set: fdb.set, db,
                     historyRef: fdb.ref(db, 'freHaymanotEducation/history'),
                     studentsRef: fdb.ref(db, 'freHaymanotEducation/students'),
                     attRef: fdb.ref(db, 'freHaymanotEducation/attendance'),
@@ -2852,80 +2847,9 @@ Phone: ${student.phone || 'N/A'}`; }
             }
         }
 
-
-        const FH_ALLOWED_UID = "SbJzAuXKVDdyyN2PdhkkxwZo90J3";
-        const FH_LOGIN_EMAIL = "FreHaymanot@gmail.com";
-        // Offline password verifier: stores only a salted PBKDF2 hash, never the plain password.
-        const FH_OFFLINE_AUTH_KEY = 'fh_offline_password_v1_' + FH_ALLOWED_UID;
-        async function fhPasswordDigest(password, saltB64) {
-          const enc = new TextEncoder();
-          const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
-          const material = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-          const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:210000, hash:'SHA-256'}, material, 256);
-          return btoa(String.fromCharCode(...new Uint8Array(bits)));
-        }
-        async function fhSaveOfflinePassword(password) {
-          try {
-            if (!globalThis.crypto?.subtle || !navigator.onLine) return false;
-            const saltBytes = crypto.getRandomValues(new Uint8Array(16));
-            const salt = btoa(String.fromCharCode(...saltBytes));
-            const hash = await fhPasswordDigest(password, salt);
-            localStorage.setItem(FH_OFFLINE_AUTH_KEY, JSON.stringify({salt, hash, version:1}));
-            return true;
-          } catch(e) { console.warn('Offline password verifier could not be saved:',e); return false; }
-        }
-        async function fhCheckOfflinePassword(password) {
-          try {
-            const saved = JSON.parse(localStorage.getItem(FH_OFFLINE_AUTH_KEY) || 'null');
-            if (!saved?.salt || !saved?.hash || !crypto?.subtle) return false;
-            return (await fhPasswordDigest(password, saved.salt)) === saved.hash;
-          } catch(e) { return false; }
-        }
-
-        let fhAuthReadyPromise = null;
-        async function ensureFhAuth() {
-          if (fhAuthReadyPromise) return fhAuthReadyPromise;
-          fhAuthReadyPromise = new Promise(resolve => {
-            const overlay=document.getElementById('fh-auth-overlay');
-            const form=document.getElementById('fh-auth-card');
-            const error=document.getElementById('fh-auth-error');
-            const show=msg=>{overlay?.classList.add('active'); if(error) error.textContent=msg||'';};
-            const hide=()=>{overlay?.classList.remove('active'); const p=document.getElementById('fh-auth-password'); if(p)p.value='';};
-            let settled=false;
-            fb.onAuthStateChanged(fb.auth, async user=>{
-              if(user && user.uid===FH_ALLOWED_UID){fbReady=true; hide(); if(!settled){settled=true;resolve(true);}}
-              else {
-                fbReady=false;
-                if(user){try{await fb.signOut(fb.auth)}catch(e){}}
-                show(navigator.onLine?'Please enter your password.':'Offline: enter the password previously used online on this device.');
-                if(!form.dataset.bound){
-                  form.dataset.bound='1';
-                  form.addEventListener('submit',async ev=>{
-                    ev.preventDefault(); const pass=document.getElementById('fh-auth-password')?.value||'';
-                    if(!pass){show('Enter your password.');return;}
-                    if(error)error.textContent='Signing in…';
-                    try{
-                      const cred=await fb.signInWithEmailAndPassword(fb.auth,FH_LOGIN_EMAIL,pass);
-                      if(cred.user.uid!==FH_ALLOWED_UID){await fb.signOut(fb.auth);show('This account is not authorized.');return;}
-                      await fhSaveOfflinePassword(pass);
-                      fbReady=true;hide();if(!settled){settled=true;resolve(true);}
-                    }catch(err){
-                      if(!navigator.onLine && await fhCheckOfflinePassword(pass)){
-                        fbReady=false; hide(); if(!settled){settled=true;resolve(true);}
-                      } else { show(!navigator.onLine?'Offline password is not recognized on this device.':(err?.code==='auth/invalid-credential'?'Incorrect password.':(err?.message||'Login failed.'))); }
-                    }
-                  });
-                }
-              }
-            });
-          });
-          return fhAuthReadyPromise;
-        }
         async function initFirebaseSync() {
             const ok = await loadFirebase();
             if (!ok) return;
-            await ensureFhAuth();
-            if (!fbReady) return;
             await migrateLegacyCloudData();
             migrateLocalHistoryToCloud();
             await syncPendingHistoryToFirebase();
@@ -3241,59 +3165,6 @@ Phone: ${student.phone || 'N/A'}`; }
             return (crc ^ 0xFFFFFFFF) >>> 0;
         }
 
-
-        // Settings, local-data reset and Android/browser Back handling.
-        const fhViewStack = [];
-        let fhSettingsReturnView = 'class-root';
-        function openSettingsPage() {
-          const current=[...document.querySelectorAll('.app-view')].find(v=>!v.classList.contains('hidden'));
-          fhSettingsReturnView=current?.id?.replace(/^view-/,'')||'class-root';
-          showView('settings');
-        }
-        function backFromSettings() { showView(fhSettingsReturnView||'class-root'); }
-        function confirmClearLocalData() {
-          const ok=window.confirm('Clear ALL local data for this app on this device, including saved offline password, browser storage, IndexedDB and cached files? Firebase cloud data will NOT be deleted.');
-          if(!ok)return;
-          (async()=>{
-            try {
-              localStorage.clear(); sessionStorage.clear();
-              if ('caches' in window) { for (const key of await caches.keys()) await caches.delete(key); }
-              if (navigator.serviceWorker?.getRegistrations) { const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); }
-              if (indexedDB.databases) {
-                const dbs=await indexedDB.databases();
-                await Promise.all(dbs.map(db=>db.name ? new Promise(resolve=>{ const req=indexedDB.deleteDatabase(db.name); req.onsuccess=req.onerror=req.onblocked=()=>resolve(); }) : Promise.resolve()));
-              }
-            } catch(e) { console.warn('Local app data cleanup:',e); }
-            window.location.reload();
-          })();
-        }
-        async function logoutFirebaseAccount() {
-          if(!window.confirm('Log out from this app on this device?'))return;
-          try{if(typeof fb!=='undefined' && fb?.auth && fb?.signOut) await fb.signOut(fb.auth);}
-          catch(e){console.warn('Logout failed',e);}
-          // Keep the locally saved password verifier: logout must NOT revoke offline password access.
-          window.location.reload();
-        }
-        const fhOriginalShowView = showView;
-        showView = function(viewId) {
-          const current=[...document.querySelectorAll('.app-view')].find(v=>!v.classList.contains('hidden'));
-          const next='view-'+viewId;
-          if(current && current.id!==next && !history.state?.fhBackPop) {
-            fhViewStack.push(current.id.replace(/^view-/,''));
-            history.pushState({fhAppView:viewId},'','#'+viewId);
-          }
-          return fhOriginalShowView(viewId);
-        };
-        window.addEventListener('popstate',()=>{
-          const modal=document.querySelector('.fri-modal.active, #camera-modal.active, #id-preview-overlay.active');
-          if(modal){modal.classList.remove('active');return;}
-          const previous=fhViewStack.pop();
-          if(previous){history.replaceState({fhBackPop:true},'','#'+previous);fhOriginalShowView(previous);}
-          else if(!document.getElementById('view-class-root')?.classList.contains('hidden')){history.pushState({fhRoot:true},'','#home');}
-          else fhOriginalShowView('class-root');
-        });
-        history.replaceState({fhRoot:true},'','#home');
-        history.pushState({fhRoot:true},'','#home');
         bindGlobalHandlers();
         restoreSession();
         restoreLocalBackup().then(() => {
@@ -3302,21 +3173,11 @@ Phone: ${student.phone || 'N/A'}`; }
         });
         initApp();
     </script>
-<div id="pwa-tools" style="position:fixed;right:12px;bottom:12px;z-index:99999;display:flex;gap:8px;align-items:center;font:600 12px Inter,Arial,sans-serif">
-<button id="pwa-install" style="display:none;padding:9px 13px;border:0;border-radius:20px;background:#4f46e5;color:white;font-weight:700" type="button">Install App</button>
-<div class="rounded-2xl border border-white/10 bg-slate-900/80 p-4 mb-4">
-<h3 class="font-bold text-white mb-1">Storage</h3>
-<p class="text-xs text-gray-400 mb-3">Clear this app's local cache, saved data and offline login session. Cloud data in Firebase will not be deleted.</p>
-<button class="w-full rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold py-3" onclick="confirmClearLocalData()" type="button"><i class="fa-solid fa-trash-can mr-2"></i>Clear Cache &amp; Data</button>
-</div>
-<div class="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
-<h3 class="font-bold text-white mb-1">Account</h3>
-<p class="text-xs text-gray-400 mb-3">Sign out from this app on this browser/device.</p>
-<button class="w-full rounded-xl bg-amber-700 hover:bg-amber-600 text-white font-bold py-3" onclick="logoutFirebaseAccount()" type="button"><i class="fa-solid fa-right-from-bracket mr-2"></i>Log out</button>
-</div>
-</div>
-</div>
-<script>
+
+    <div id="pwa-tools" style="position:fixed;right:12px;bottom:12px;z-index:99999;display:flex;gap:8px;align-items:center;font:600 12px Inter,Arial,sans-serif">
+      <button id="pwa-install" type="button" style="display:none;padding:9px 13px;border:0;border-radius:20px;background:#4f46e5;color:white;font-weight:700">Install App</button>
+    </div>
+    <script>
     (() => {
       const btn=document.getElementById('pwa-install');
       let installEvent=null;
@@ -3326,5 +3187,5 @@ Phone: ${student.phone || 'N/A'}`; }
       // Service worker disabled for this cache refresh build.
     })();
     </script>
-<button aria-label="Settings" class="w-14 h-14 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-amber-300 shadow-lg items-center justify-center active:scale-90 transition-transform" id="nav-settings" onclick="openSettingsPage()" style="position:fixed;right:18px;bottom:26px;z-index:99998;display:flex;" type="button"><i class="fa-solid fa-gear text-xl"></i></button></body>
+</body>
 </html>
