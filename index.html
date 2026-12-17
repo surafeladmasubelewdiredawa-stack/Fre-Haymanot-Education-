@@ -253,9 +253,9 @@
             <div id="attendance-class-picker" class="hidden">
                 <div class="flex items-center gap-2 mb-3">
                     <button type="button" onclick="backToAttendanceModes()" class="p-2 -ml-2 text-gray-400"><i class="fa-solid fa-arrow-left"></i></button>
-                    <h3 id="attendance-class-picker-title" class="font-bold text-white">Select Class</h3>
+                    <h3 id="attendance-class-picker-title" class="font-bold text-white">Select Group</h3>
                 </div>
-                <div class="cls-icon-grid" id="attendance-buttons-container"></div>
+                <div class="grid grid-cols-2 gap-3 mb-4" id="attendance-buttons-container"></div>
             </div>
         </div>
 
@@ -837,32 +837,35 @@
                 classContainer.appendChild(classBtn);
             }
 
-            // The two picker actions contain Classes 1–8 only.
-            // Classes 9–11 are separate direct buttons on the Attendance home screen.
-            for (let i = 1; i <= 8; i++) {
+            // Education attendance picker displays only the 3 Fre-style group icons: የወጣቶች, ታዳጊ, ማእከላዊያን (Classes 4–8 removed).
+            const attendanceChoices = [
+                { number: 9, label: 'የወጣቶች' },
+                { number: 11, label: 'ታዳጊ' },
+                { number: 10, label: 'ማእከላዊያን' }
+            ];
+            attendanceChoices.forEach(choice => {
                 const attBtn = document.createElement('button');
-                attBtn.className = 'cls-icon-btn';
-                attBtn.dataset.classNumber = String(i);
-                attBtn.innerHTML = `<div class="cls-icon-circle"><i class="fa-solid fa-users"></i></div><span class="cls-icon-label">Class ${i}</span>${arrow}`;
+                attBtn.type = 'button';
+                attBtn.className = 'rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-600 to-teal-700 p-5 text-white shadow-lg active:scale-95 transition';
+                attBtn.dataset.classNumber = String(choice.number);
+                attBtn.innerHTML = `<i class="fa-solid fa-users text-2xl mb-2"></i><span class="block font-bold">${choice.label}</span>`;
                 attBtn.onclick = () => {
-                    // Read the mode chosen in the Attendance picker, not a stale global value.
                     const selectedMode = attContainer.dataset.mode || attendanceMode;
-                    openAttendanceTable(i, selectedMode === 'mark');
+                    openAttendanceTable(choice.number, selectedMode === 'mark');
                 };
                 attContainer.appendChild(attBtn);
-            }
+            });
         }
 
         let attendanceMode = 'attendance';
 
-        // Class 9, 10 and 11 open their Attendance tables directly from the
-        // Attendance home screen; they are not part of the Mark/class picker.
         function openDirectAttendanceClass(classNum) {
-            if (Number(classNum) < 1 || Number(classNum) > 8) return;
+            const n = Number(classNum);
+            if (!Number.isInteger(n) || n < 1 || n > 11) return;
             attendanceMode = 'attendance';
             const attContainer = document.getElementById('attendance-buttons-container');
             if (attContainer) attContainer.dataset.mode = 'attendance';
-            openAttendanceTable(Number(classNum), false);
+            openAttendanceTable(n, false);
         }
 
         function selectAttendanceMode(mode) {
@@ -872,14 +875,10 @@
             document.getElementById('attendance-mode-actions').classList.add('hidden');
             document.getElementById('attendance-class-picker').classList.remove('hidden');
             document.getElementById('attendance-class-picker-title').textContent =
-                attendanceMode === 'mark' ? 'Mark — Select Class' : 'Attendance — Select Class';
-            const buttons = document.querySelectorAll('#attendance-buttons-container .cls-icon-btn');
-            buttons.forEach((btn, index) => {
-                const classNumber = Number(btn.dataset.classNumber || (index + 1));
-                const icon = btn.querySelector('.cls-icon-circle i');
-                if (icon) icon.className = attendanceMode === 'mark' ? 'fa-solid fa-pen-to-square' : 'fa-solid fa-clipboard-check';
-                // Class 9, 10 and 11 are available only in Attendance, not Mark.
-                btn.classList.toggle('hidden', attendanceMode === 'mark' && classNumber > 8);
+                attendanceMode === 'mark' ? 'Mark — Select Group' : 'Attendance — Select Group';
+            const buttons = document.querySelectorAll('#attendance-buttons-container button');
+            buttons.forEach((btn) => {
+                btn.classList.remove('hidden');
             });
             updateAttendanceTableFab('attendance-root');
         }
@@ -1130,7 +1129,8 @@
         }
 
         function openAttendanceTable(classNum, editMode = attendanceMode === 'mark') {
-            
+            classNum = Number(classNum);
+            if (!Number.isInteger(classNum) || classNum < 1 || classNum > 11) return;
             const pickerEl = document.getElementById('attendance-class-picker');
             fhAttendanceFromPicker = !!(pickerEl && !pickerEl.classList.contains('hidden'));
             currentClass = classNum;
@@ -1151,7 +1151,7 @@
             if (markUpdates) markUpdates.classList.toggle('hidden', !editMode);
             if (attendanceUpdates) attendanceUpdates.classList.toggle('hidden', editMode);
             renderAttendanceTable(classNum);
-            if (attendanceMode === 'mark' && Number(classNum) >= 1 && Number(classNum) <= 8) {
+            if (attendanceMode === 'mark' && Number(classNum) >= 1 && Number(classNum) <= 11) {
                 const markBody = document.getElementById('attendance-table-body');
                 if (markBody) markBody.dataset.activeMarkClass = String(classNum);
             }
@@ -1812,9 +1812,13 @@
             if (!st) { notify('Student not found!'); return 1000; }
             const sess = currentClass != null ? scanSessions[currentClass] : null;
             if (!sess) { notify('No active scan session'); return 1000; }
-            const sCls = getCleanClassNumber(st.className);
-            if (String(sCls) !== String(sess.classNum)) {
-                notify(`${st.firstName} is in Class ${sCls}, not Class ${sess.classNum}`);
+            const actualClass = Number(getCleanClassNumber(st.className));
+            const groupClass = attendanceGroupClassNumber(st.attendanceGroup);
+            const matchesSession = Number(sess.classNum) >= 9 && Number(sess.classNum) <= 11
+                ? groupClass === Number(sess.classNum)
+                : actualClass === Number(sess.classNum);
+            if (!matchesSession) {
+                notify(`${st.firstName} is not in ${attendanceBucketLabel(sess.classNum)}`);
                 return 1200;
             }
             const d = getAttendanceData();
@@ -2256,7 +2260,7 @@
             const popup = document.getElementById('att-time-popup');
             const title = document.getElementById('att-time-popup-title');
             const duration = getClassDuration(currentClass);
-            if (title) title.textContent = `Class ${currentClass} · ${duration / 3600} hour${duration === 7200 ? 's' : ''}`;
+            if (title) title.textContent = `${attendanceBucketLabel(currentClass)} · ${duration / 3600} hour${duration === 7200 ? 's' : ''}`;
             if (popup) popup.classList.toggle('hidden');
         }
         function setAttendanceClassDuration(seconds) {
@@ -2277,7 +2281,7 @@
             }
             const popup = document.getElementById('att-time-popup');
             if (popup) popup.classList.add('hidden');
-            showToastApp(`Class ${currentClass} timer set to ${duration / 3600} hour${duration === 7200 ? 's' : ''}`);
+            showToastApp(`${attendanceBucketLabel(currentClass)} timer set to ${duration / 3600} hour${duration === 7200 ? 's' : ''}`);
         }
 
         function showToastApp(msg) {
@@ -2289,10 +2293,26 @@
         function notify(msg) {
             if (cameraModal.classList.contains('active')) showCamToast(msg); else showToastApp(msg);
         }
+        const ATTENDANCE_GROUP_CLASS = { 'የወጣቶች': 9, 'ማእከላዊያን': 10, 'ታዳጊ': 11 };
+        function attendanceGroupClassNumber(group) {
+            const g = String(group || '').trim();
+            if (g === 'ማእከላዋያን' || g === 'ማዕከላዊያን') return 10;
+            return Number(ATTENDANCE_GROUP_CLASS[g] || 0);
+        }
+        function attendanceBucketForStudent(student) {
+            return attendanceGroupClassNumber(student && student.attendanceGroup) || Number(getCleanClassNumber(student && student.className) || 0);
+        }
+        function attendanceBucketLabel(classNum) {
+            const n = Number(classNum);
+            return n === 9 ? 'የወጣቶች' : n === 10 ? 'ማእከላዊያን' : n === 11 ? 'ታዳጊ' : `Class ${n}`;
+        }
         function classStudentsOf(n) {
             const wantedText = getCleanClassNumber(n);
             const wanted = Number(wantedText);
             if (!wantedText || !Number.isInteger(wanted) || wanted < 1) return [];
+            if (wanted >= 9 && wanted <= 11) {
+                return students.filter(s => attendanceGroupClassNumber(s.attendanceGroup) === wanted || Number(getCleanClassNumber(s.className)) === wanted);
+            }
             return students.filter(s => {
                 const classText = getCleanClassNumber(s.className);
                 return classText !== '' && Number(classText) === wanted;
@@ -2487,7 +2507,7 @@
         function updateRowTotalsUI(row) {
             let t = 0; for (let i = 3; i <= 28; i++) t += parseInt(row.cells[i].dataset.value || '0') || 0;
             const st = students.find(x => x.id === row.dataset.sid);
-            const cls = st ? getCleanClassNumber(st.className) : currentClass;
+            const cls = currentClass != null ? currentClass : (st ? attendanceBucketForStudent(st) : currentClass);
             const mx = Math.max(maxMarkOfClass(cls, getActiveAttendanceMode()), 1);
             row.cells[29].textContent = t; row.cells[29].style.color = '#a5b4fc';
             row.cells[30].textContent = ((t / (mx * 50)) * 100).toFixed(1); row.cells[30].style.color = '#a5b4fc';
@@ -2745,7 +2765,7 @@
             fhSyncBackHistory();
         }
 
-        let fbInitialized = false, authStateUnsubscribe = null, authWaitPromise = null, authWaitResolve = null;
+        let fbInitialized = false, authStateUnsubscribe = null, authWaitPromise = null, authWaitResolve = null, fhSigningInManually = false;
 
         async function loadFirebase() {
             if (fbInitialized && fb) return true;
@@ -2826,6 +2846,7 @@
                     if (navigator.onLine) {
                         if (!fbInitialized) await loadFirebase();
                         if (fbInitialized && fb) {
+                            fhSigningInManually = true;
                             try {
                                 const credential = await fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, password);
                                 if (credential.user.uid !== FH_APP_CFG.allowedUid) {
@@ -2844,6 +2865,8 @@
                                     showFirebaseLogin(msg);
                                     return;
                                 }
+                            } finally {
+                                fhSigningInManually = false;
                             }
                         }
                     }
@@ -2858,6 +2881,7 @@
                         showFirebaseLogin('Incorrect password.');
                     }
                 } finally {
+                    fhSigningInManually = false;
                     overlay?.classList.remove('auth-loading');
                 }
             });
@@ -2886,7 +2910,7 @@
                 // Online with Firebase initialized
                 authStateUnsubscribe = fb.onAuthStateChanged(fb.auth, async (user) => {
                     if (user && user.uid === FH_APP_CFG.allowedUid) {
-                        if (!fhIsSessionActive() && window.localStorage.getItem(FH_SESSION_ACTIVE_KEY) === '0') {
+                        if (!fhSigningInManually && !fhIsSessionActive() && window.localStorage.getItem(FH_SESSION_ACTIVE_KEY) === '0') {
                             try { await fb.signOut(fb.auth); } catch (e) {}
                             fbReady = false;
                             showFirebaseLogin('Please enter your password to sign in.');
@@ -2928,9 +2952,6 @@
             fhSetSessionActive(false);
             fbReady = false;
             unsubscribeAllCloudListeners();
-            if (fbInitialized && fb && fb.auth) {
-                try { await fb.signOut(fb.auth); } catch (e) {}
-            }
             const confirmBox = document.getElementById('settings-clear-confirm-box');
             const clearBtn = document.getElementById('settings-clear-cache-btn');
             if (confirmBox) confirmBox.classList.add('hidden');
@@ -2939,6 +2960,9 @@
             authWaitPromise = null;
             showFirebaseLogin('Signed out. Enter password to sign in.');
             showToastApp('Logged out');
+            if (fbInitialized && fb && fb.auth) {
+                try { await fb.signOut(fb.auth); } catch (e) {}
+            }
         }
 
         // ---- Settings Page + Clear Cache (Local-Only) ----
@@ -3181,7 +3205,7 @@
                         fhLoadedClasses.add(key);
                     }
                 } else {
-                    // Mezmur & Education: roster mirror has no heavy pics; query by className when 1..8
+                    // Mezmur & Education: roster mirror has no heavy pics; query by className (1..8) or attendanceGroup (9..11)
                     let matched = [];
                     if (wanted >= 1 && wanted <= 8 && fb.query && fb.orderByChild && fb.equalTo) {
                         for (const candidate of ['Class ' + wanted, String(wanted)]) {
@@ -3197,13 +3221,33 @@
                                 console.warn('Indexed className query fallback:', qe);
                             }
                         }
+                    } else if (wanted >= 9 && wanted <= 11 && fb.query && fb.orderByChild && fb.equalTo) {
+                        const groupCandidates = wanted === 9 ? ['የወጣቶች'] : wanted === 10 ? ['ማእከላዊያን', 'ማእከላዋያን', 'ማዕከላዊያን'] : ['ታዳጊ'];
+                        for (const grp of groupCandidates) {
+                            try {
+                                const q = fb.query(fb.studentsRef, fb.orderByChild('attendanceGroup'), fb.equalTo(grp));
+                                const qSnap = await fb.get(q);
+                                if (qSnap && qSnap.exists()) {
+                                    const val = qSnap.val();
+                                    const found = (Array.isArray(val) ? val : Object.values(val || {})).filter(Boolean);
+                                    if (found.length) matched = matched.concat(found);
+                                }
+                            } catch (qe) {
+                                console.warn('Indexed attendanceGroup query fallback:', qe);
+                            }
+                        }
                     }
                     if (!matched.length) {
                         const allSnap = await fb.get(fb.studentsRef);
                         if (allSnap && allSnap.exists()) {
                             const allList = (Array.isArray(allSnap.val()) ? allSnap.val() : Object.values(allSnap.val() || {}))
                                 .filter(s => s && !SAMPLE_STUDENT_IDS.includes(String(s.id)));
-                            matched = allList.filter(s => Number(getCleanClassNumber(s.className)) === wanted);
+                            matched = allList.filter(s => {
+                                if (wanted >= 9 && wanted <= 11) {
+                                    return attendanceGroupClassNumber(s.attendanceGroup) === wanted || Number(getCleanClassNumber(s.className)) === wanted;
+                                }
+                                return Number(getCleanClassNumber(s.className)) === wanted;
+                            });
                         }
                     }
                     fhMergeStudentsIntoMemory(matched, true);
@@ -3943,7 +3987,7 @@
             if (!currentClass) return;
             if (!classStudentsOf(currentClass).length) { showToastApp('No students in this class'); return; }
             if (!classHasMarks(currentClass)) { showToastApp('No attendance data to archive'); return; }
-            showConfirm('Move to History', `Move Class ${currentClass} marks to History? The attendance table will be reset.`, () => {
+            showConfirm('Move to History', `Move ${attendanceBucketLabel(currentClass)} marks to History? The attendance table will be reset.`, () => {
                 archiveTitleInput.value = '';
                 archiveModal.classList.add('active');
                 archiveTitleInput.focus();
@@ -4017,7 +4061,7 @@
             if (!hist.length) { container.innerHTML = '<div style="text-align:center;color:#9ca3af;margin-top:50px;grid-column:1/-1">No history found.</div>'; return; }
             hist.forEach(item => {
                 const card = document.createElement('div'); card.className = 'history-item';
-                card.innerHTML = `<div class="history-item-title">${item.title}</div><div class="history-item-meta">Class ${item.classNum} \u00b7 ${new Date(item.date).toLocaleString()}</div><div class="history-item-count">${item.count} Students</div><div class="history-item-actions"><button class="history-action-btn h-view"><i class="fa-solid fa-eye"></i> View</button><button class="history-action-btn h-download"><i class="fa-solid fa-download"></i></button><button class="history-action-btn h-delete"><i class="fa-solid fa-trash"></i></button></div>`;
+                card.innerHTML = `<div class="history-item-title">${item.title}</div><div class="history-item-meta">${attendanceBucketLabel(item.classNum)} \u00b7 ${new Date(item.date).toLocaleString()}</div><div class="history-item-count">${item.count} Students</div><div class="history-item-actions"><button class="history-action-btn h-view"><i class="fa-solid fa-eye"></i> View</button><button class="history-action-btn h-download"><i class="fa-solid fa-download"></i></button><button class="history-action-btn h-delete"><i class="fa-solid fa-trash"></i></button></div>`;
                 card.querySelector('.h-view').onclick = () => viewHistoryItem(item);
                 card.querySelector('.h-download').onclick = () => openExportModal('history', item);
                 card.querySelector('.h-delete').onclick = () => showConfirm('Delete History', `Delete "${item.title}"? This cannot be undone.`, () => { deleteHistoryItem(item); });
@@ -4027,8 +4071,8 @@
         document.getElementById('history-close-btn').onclick = () => historyModalEl.classList.remove('active');
         document.getElementById('history-view-close-btn').onclick = () => historyViewModalEl.classList.remove('active');
         document.getElementById('clear-all-history-btn').onclick = () => showConfirm(
-            'Clear Class ' + currentClass + ' ' + (getActiveAttendanceMode() === 'mark' ? 'Mark' : 'Attendance') + ' History',
-            'Delete only this Class ' + currentClass + ' ' + (getActiveAttendanceMode() === 'mark' ? 'Mark' : 'Attendance') + ' archive? Other classes and the other view will not be affected.',
+            'Clear ' + attendanceBucketLabel(currentClass) + ' ' + (getActiveAttendanceMode() === 'mark' ? 'Mark' : 'Attendance') + ' History',
+            'Delete only this ' + attendanceBucketLabel(currentClass) + ' ' + (getActiveAttendanceMode() === 'mark' ? 'Mark' : 'Attendance') + ' archive? Other classes and the other view will not be affected.',
             async () => {
                 const activeArchiveMode = getActiveAttendanceMode() === 'mark' ? 'mark' : 'attendance';
                 const belongsToThisView = item =>
@@ -4048,12 +4092,12 @@
                     }
                 }
                 renderHistoryList();
-                showToastApp('Class ' + currentClass + ' ' + (activeArchiveMode === 'mark' ? 'Mark' : 'Attendance') + ' history cleared');
+                showToastApp(attendanceBucketLabel(currentClass) + ' ' + (activeArchiveMode === 'mark' ? 'Mark' : 'Attendance') + ' history cleared');
             }
         );
 
         function viewHistoryItem(item) { setTimeout(fhSyncBackHistory, 0);
-            document.getElementById('h-view-title').textContent = `${item.title} (Class ${item.classNum})`;
+            document.getElementById('h-view-title').textContent = `${item.title} (${attendanceBucketLabel(item.classNum)})`;
             const sorted = [...item.data].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
             let h = '<table class="att-table" style="background:#080808"><thead><tr><th>#</th><th>Full Name</th><th>Gender</th>';
             for (let i = 1; i <= 26; i++) h += `<th>M${i}</th>`;
