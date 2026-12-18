@@ -132,7 +132,7 @@
         .class-choice:active,.class-choice:focus{background:#4f46e5;border-color:#818cf8;outline:none}
 
         /* Camera Scanner Style */
-        #camera-modal{position:fixed;inset:0;background:#000;z-index:70;display:none;flex-direction:column}
+        #camera-modal{position:fixed;inset:0;background:#000;z-index:1200;display:none;flex-direction:column}
         #camera-modal.active{display:flex}
         #camera-feed{flex:1;width:100%;height:100%;object-fit:cover}
         .cam-close-btn{position:absolute;top:20px;right:20px;width:50px;height:50px;background:rgba(255,255,255,0.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:50%;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.3);z-index:10;transition:background .2s}
@@ -408,10 +408,9 @@
     <div id="camera-modal">
         <video id="camera-feed" autoplay playsinline muted></video>
         <canvas id="camera-canvas" style="display:none"></canvas>
-        <div id="cam-countdown"><span id="cam-countdown-num">0:15</span></div>
-        <button class="cam-close-btn" onclick="closeCam()"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="cam-close-btn" onclick="closeCam()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
         <div style="position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:center;gap:40px;z-index:10;">
-            <button class="cam-action-btn" onclick="document.getElementById('qr-hidden-input').click()" title="Upload QR Image"><i class="fa-solid fa-paperclip"></i></button>
+            <button type="button" class="cam-action-btn" onclick="document.getElementById('qr-hidden-input').click()" title="Upload QR Image" aria-label="Attach QR Image"><i class="fa-solid fa-paperclip"></i></button>
         </div>
         <div id="cam-toast"></div>
     </div>
@@ -796,7 +795,8 @@
             const onHome = activeId === 'view-home-root';
             const onSettings = activeId === 'view-settings';
             const onAttendancePage = activeId === 'view-attendance-root' || activeId === 'view-attendance-list';
-            wrap.style.display = (onHome || onSettings || onAttendancePage) ? 'flex' : 'none';
+            const camOpen = !!document.getElementById('camera-modal')?.classList.contains('active');
+            wrap.style.display = (!camOpen && (onHome || onSettings || onAttendancePage)) ? 'flex' : 'none';
             const picker = document.getElementById('attendance-class-picker');
             const isReturning = activeId === 'view-attendance-list' || (activeId === 'view-attendance-root' && picker && !picker.classList.contains('hidden'));
             fab.classList.toggle('return-mode', !!isReturning);
@@ -1729,9 +1729,11 @@
         const cameraModal = document.getElementById('camera-modal');
         const cameraFeed = document.getElementById('camera-feed');
         const cameraCanvas = document.getElementById('camera-canvas');
-        
+
         async function openCam() {
             cameraModal.classList.add('active');
+            if (typeof updateAttendanceTableFab === 'function') updateAttendanceTableFab();
+            if (typeof fhSyncBackHistory === 'function') setTimeout(fhSyncBackHistory, 0);
             try {
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     throw { name: 'Unsupported' };
@@ -1754,6 +1756,7 @@
                 else if (e.name === 'Unsupported') msg = 'Camera not supported in this browser';
                 else msg = e.message || msg;
                 cameraModal.classList.remove('active');
+                if (typeof updateAttendanceTableFab === 'function') updateAttendanceTableFab();
                 showModal('Camera Error', msg);
                 updateScanBtnUI();
                 return false;
@@ -1763,6 +1766,7 @@
             if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
             cameraModal.classList.remove('active');
             if (camInterval) clearInterval(camInterval);
+            if (typeof updateAttendanceTableFab === 'function') updateAttendanceTableFab();
             updateScanBtnUI();
         }
         // Decode across the complete source image (no QR-only crop). Try the original pixels,
