@@ -381,7 +381,7 @@
 <script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <body>
     <div id="fh-auth-overlay" class="active" role="dialog" aria-modal="true" aria-label="Log In">
-      <form id="fh-auth-card" autocomplete="off" novalidate data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other">
+      <form id="fh-auth-card" action="javascript:void(0);" autocomplete="off" novalidate data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other">
         <div style="width:52px;height:52px;margin:0 auto 18px;border-radius:16px;display:grid;place-items:center;background:rgba(99,102,241,0.16);border:1px solid rgba(129,140,248,0.28);color:#a5b4fc;font-size:21px"><i class="fa-solid fa-shield-halved"></i></div>
         <div class="fh-pw-wrap">
           <input id="fh-auth-password" class="fh-pw-masked" type="text" name="fh_access_code" placeholder="Enter password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" required>
@@ -3124,45 +3124,68 @@
             fhSyncBackHistory();
         }
 
-        let fbInitialized = false, authStateUnsubscribe = null, authWaitPromise = null, authWaitResolve = null, fhSigningInManually = false;
+        let fbInitialized = false, fbLoadPromise = null, authStateUnsubscribe = null, authWaitPromise = null, authWaitResolve = null, fhSigningInManually = false;
+
+        function fhWithTimeout(promise, ms, errCode = 'auth/network-request-failed') {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    const err = new Error('Request timed out. Please try again.');
+                    err.code = errCode;
+                    reject(err);
+                }, ms);
+                Promise.resolve(promise).then(
+                    (val) => { clearTimeout(timer); resolve(val); },
+                    (err) => { clearTimeout(timer); reject(err); }
+                );
+            });
+        }
 
         async function loadFirebase() {
             if (fbInitialized && fb) return true;
-            try {
-                const [fa, fdb, fAuth] = await Promise.all([
-                    import("https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js"),
-                    import("https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js"),
-                    import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
-                ]);
-                let app;
+            if (fbLoadPromise) return fbLoadPromise;
+            fbLoadPromise = (async () => {
                 try {
-                    app = FH_APP_CFG.isFre
-                        ? fa.initializeApp(firebaseConfig)
-                        : fa.initializeApp(firebaseConfig, FH_APP_CFG.appName.replace(/\s+/g, ''));
-                } catch (dupErr) {
-                    app = fa.getApps()[0] || fa.initializeApp(firebaseConfig);
+                    const [fa, fdb, fAuth] = await fhWithTimeout(Promise.all([
+                        import("https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js"),
+                        import("https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js"),
+                        import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
+                    ]), 12000, 'firebase/load-timeout');
+                    let app;
+                    try {
+                        app = FH_APP_CFG.isFre
+                            ? fa.initializeApp(firebaseConfig)
+                            : fa.initializeApp(firebaseConfig, FH_APP_CFG.appName.replace(/\s+/g, ''));
+                    } catch (dupErr) {
+                        app = fa.getApps()[0] || fa.initializeApp(firebaseConfig);
+                    }
+                    const db = fdb.getDatabase(app);
+                    const auth = fAuth.getAuth(app);
+                    const root = FH_APP_CFG.fbRoot;
+                    fb = {
+                        ref: fdb.ref, push: fdb.push, onValue: fdb.onValue, remove: fdb.remove, get: fdb.get, set: fdb.set, update: fdb.update,
+                        query: fdb.query, orderByChild: fdb.orderByChild, equalTo: fdb.equalTo, db,
+                        auth, signInWithEmailAndPassword: fAuth.signInWithEmailAndPassword,
+                        signOut: fAuth.signOut, onAuthStateChanged: fAuth.onAuthStateChanged,
+                        historyRef: fdb.ref(db, root + 'history'),
+                        studentsRef: fdb.ref(db, root + 'students'),
+                        attRef: fdb.ref(db, root + 'attendance'),
+                        markRef: fdb.ref(db, root + 'marks')
+                    };
+                    fbInitialized = true;
+                    // Load optional Analytics in the background so it never delays login.
+                    import("https://www.gstatic.com/firebasejs/13.2.0/firebase-analytics.js")
+                        .then(fan => { try { fan.getAnalytics(app); } catch (e) {} })
+                        .catch(() => {});
+                    return true;
+                } catch (err) {
+                    console.warn("Firebase load failed (may be offline):", err);
+                    fbReady = false;
+                    return false;
+                } finally {
+                    fbLoadPromise = null;
                 }
-                const db = fdb.getDatabase(app);
-                const auth = fAuth.getAuth(app);
-                try { const fan = await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-analytics.js"); fan.getAnalytics(app); } catch (e) {}
-                const root = FH_APP_CFG.fbRoot;
-                fb = {
-                    ref: fdb.ref, push: fdb.push, onValue: fdb.onValue, remove: fdb.remove, get: fdb.get, set: fdb.set, update: fdb.update,
-                    query: fdb.query, orderByChild: fdb.orderByChild, equalTo: fdb.equalTo, db,
-                    auth, signInWithEmailAndPassword: fAuth.signInWithEmailAndPassword,
-                    signOut: fAuth.signOut, onAuthStateChanged: fAuth.onAuthStateChanged,
-                    historyRef: fdb.ref(db, root + 'history'),
-                    studentsRef: fdb.ref(db, root + 'students'),
-                    attRef: fdb.ref(db, root + 'attendance'),
-                    markRef: fdb.ref(db, root + 'marks')
-                };
-                fbInitialized = true;
-                return true;
-            } catch (err) {
-                console.warn("Firebase load failed (may be offline):", err);
-                fbReady = false;
-                return false;
-            }
+            })();
+            return fbLoadPromise;
         }
 
         function fbRef(path) {
@@ -3188,13 +3211,14 @@
                 if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-base" aria-label="Loading"></i>';
                 if (error) error.textContent = '';
 
-                const finishLoginSuccess = async (onlineAuthenticated) => {
+                const finishLoginSuccess = (onlineAuthenticated) => {
                     fhLoggedOutExplicitly = false;
                     fhSessionPassword = password;
                     fhSetSessionActive(true);
-                    await fhSaveOfflinePasswordHash(password);
                     if (onlineAuthenticated) fbReady = true;
                     hideFirebaseLogin();
+                    // Save offline password hash in the background so IndexedDB never stalls login.
+                    fhSaveOfflinePasswordHash(password).catch(() => {});
                     if (FH_APP_CFG.isFre && typeof authenticateRosterMirrors === 'function' && navigator.onLine) {
                         authenticateRosterMirrors(password).catch(() => {});
                     }
@@ -3210,13 +3234,17 @@
                         if (fbInitialized && fb) {
                             fhSigningInManually = true;
                             try {
-                                const credential = await fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, password);
+                                const credential = await fhWithTimeout(
+                                    fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, password),
+                                    12000,
+                                    'auth/network-request-failed'
+                                );
                                 if (credential.user.uid !== FH_APP_CFG.allowedUid) {
                                     await fb.signOut(fb.auth);
                                     showFirebaseLogin('This account UID is not authorized.');
                                     return;
                                 }
-                                await finishLoginSuccess(true);
+                                finishLoginSuccess(true);
                                 return;
                             } catch (err) {
                                 const code = err?.code || '';
@@ -3236,9 +3264,11 @@
                     // Offline login verification using hash saved after first online login
                     const res = await fhVerifyOfflinePassword(password);
                     if (res.ok) {
-                        await finishLoginSuccess(false);
+                        finishLoginSuccess(false);
                     } else if (res.reason === 'no_record') {
-                        showFirebaseLogin('Internet connection is required the first time you sign in.');
+                        showFirebaseLogin(navigator.onLine
+                            ? 'Connection is slow. Please check internet and try again.'
+                            : 'Internet connection is required the first time you sign in.');
                     } else {
                         showFirebaseLogin('Incorrect password.');
                     }
@@ -3264,16 +3294,18 @@
                 }
                 const sessionWasActive = !fhLoggedOutExplicitly && (fhIsSessionActive() || idbSessionVal === '1');
 
-                // Offline or unable to reach Firebase: unlock immediately if already opened online before and not logged out;
+                // Returning active session unlocks right away while Firebase confirms auth in the background.
+                if (offlineRec && sessionWasActive) {
+                    fhLoggedOutExplicitly = false;
+                    fhSessionActiveMemory = true;
+                    hideFirebaseLogin();
+                    if (authWaitResolve) { const r = authWaitResolve; authWaitResolve = null; r(true); }
+                }
+
+                // Offline or unable to reach Firebase: keep unlocked if session was active;
                 // otherwise show the password-only login box for offline login.
                 if (!navigator.onLine || !fbInitialized) {
-                    if (offlineRec && sessionWasActive) {
-                        fhLoggedOutExplicitly = false;
-                        fhSessionActiveMemory = true;
-                        hideFirebaseLogin();
-                        if (authWaitResolve) { const r = authWaitResolve; authWaitResolve = null; r(true); }
-                        return;
-                    }
+                    if (offlineRec && sessionWasActive) return;
                     showFirebaseLogin(offlineRec ? 'Offline — enter your password to sign in.' : 'Connect to the internet for first sign-in.');
                     return;
                 }
@@ -4974,7 +5006,10 @@
         }
 
         bindGlobalHandlers();
+        bindAuthForm();
         restoreSession();
+        // Start loading Firebase in parallel so login doesn't wait for IndexedDB backup restore.
+        if (navigator.onLine) loadFirebase().catch(() => {});
         restoreLocalBackup().then(async () => {
             try {
                 const lazyRec = await idbGet('__fh_lazy_sync_mode__');
