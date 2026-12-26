@@ -1397,6 +1397,11 @@
                 fhLazyFetchClassAttendanceOrMarks(classNum, editMode).then(() => {
                     if (String(currentClass) === String(classNum)) renderAttendanceTable(classNum);
                 });
+            } else if (navigator.onLine) {
+                // Always refresh lightweight roster in background so newly registered students from Fre appear immediately.
+                fhLazyFetchClassRoster(classNum, true).then((changed) => {
+                    if (changed && String(currentClass) === String(classNum)) renderAttendanceTable(classNum);
+                });
             }
         }
 
@@ -2432,24 +2437,156 @@
             } finally { holder.remove(); }
         }
 
+        function sanitizeIdFilenamePart(name, fallback) {
+            const cleaned = String(name || '')
+                .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .replace(/\.+$/, '');
+            return cleaned || String(fallback || 'Student_ID');
+        }
+
+        function canvasToPngBytes(canvas) {
+            return new Promise((resolve, reject) => {
+                const fromDataUrl = () => {
+                    try {
+                        const dataUrl = canvas.toDataURL('image/png');
+                        const b64 = dataUrl.split(',')[1] || '';
+                        const bin = atob(b64);
+                        const out = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+                        resolve(out);
+                    } catch (err) { reject(err); }
+                };
+                if (canvas && typeof canvas.toBlob === 'function') {
+                    canvas.toBlob(blob => {
+                        if (!blob) { fromDataUrl(); return; }
+                        blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)), fromDataUrl);
+                    }, 'image/png');
+                    return;
+                }
+                fromDataUrl();
+            });
+        }
+
+        function fhCrc32(bytes) {
+            let table = fhCrc32._table;
+            if (!table) {
+                table = new Uint32Array(256);
+                for (let n = 0; n < 256; n++) {
+                    let c = n;
+                    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+                    table[n] = c >>> 0;
+                }
+                fhCrc32._table = table;
+            }
+            let crc = 0xffffffff;
+            for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+            return (crc ^ 0xffffffff) >>> 0;
+        }
+
+        function createStoredZipBlob(files) {
+            const encoder = new TextEncoder();
+            const now = new Date();
+            const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((Math.floor(now.getSeconds() / 2)) & 0x1f);
+            const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+            const localParts = [];
+            const centralParts = [];
+            let offset = 0;
+            for (const file of files) {
+                const nameBytes = encoder.encode(file.name);
+                const data = file.data;
+                const crc = fhCrc32(data);
+                const localHeader = new Uint8Array(30 + nameBytes.length);
+                const lv = new DataView(localHeader.buffer);
+                lv.setUint32(0, 0x04034b50, true);
+                lv.setUint16(4, 20, true);
+                lv.setUint16(6, 0x0800, true); // UTF-8 filename
+                lv.setUint16(8, 0, true);      // STORE (PNG already compressed)
+                lv.setUint16(10, dosTime, true);
+                lv.setUint16(12, dosDate, true);
+                lv.setUint32(14, crc, true);
+                lv.setUint32(18, data.length, true);
+                lv.setUint32(22, data.length, true);
+                lv.setUint16(26, nameBytes.length, true);
+                lv.setUint16(28, 0, true);
+                localHeader.set(nameBytes, 30);
+                localParts.push(localHeader, data);
+
+                const centralHeader = new Uint8Array(46 + nameBytes.length);
+                const cv = new DataView(centralHeader.buffer);
+                cv.setUint32(0, 0x02014b50, true);
+                cv.setUint16(4, 20, true);
+                cv.setUint16(6, 20, true);
+                cv.setUint16(8, 0x0800, true); // UTF-8 filename
+                cv.setUint16(10, 0, true);     // STORE
+                cv.setUint16(12, dosTime, true);
+                cv.setUint16(14, dosDate, true);
+                cv.setUint32(16, crc, true);
+                cv.setUint32(20, data.length, true);
+                cv.setUint32(24, data.length, true);
+                cv.setUint16(28, nameBytes.length, true);
+                cv.setUint16(30, 0, true);
+                cv.setUint16(32, 0, true);
+                cv.setUint16(34, 0, true);
+                cv.setUint16(36, 0, true);
+                cv.setUint32(38, 0, true);
+                cv.setUint32(42, offset, true);
+                centralHeader.set(nameBytes, 46);
+                centralParts.push(centralHeader);
+
+                offset += localHeader.length + data.length;
+            }
+            const centralSize = centralParts.reduce((sum, p) => sum + p.length, 0);
+            const endRecord = new Uint8Array(22);
+            const ev = new DataView(endRecord.buffer);
+            ev.setUint32(0, 0x06054b50, true);
+            ev.setUint16(4, 0, true);
+            ev.setUint16(6, 0, true);
+            ev.setUint16(8, files.length, true);
+            ev.setUint16(10, files.length, true);
+            ev.setUint32(12, centralSize, true);
+            ev.setUint32(16, offset, true);
+            ev.setUint16(20, 0, true);
+            return new Blob([...localParts, ...centralParts, endRecord], { type: 'application/zip' });
+        }
+
+        function triggerBlobDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.download = filename;
+            a.href = url;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+
         async function downloadIDCards() {
             const student = students.find(s => s.id === currentStudentId);
             if (!student) return;
+            const fullName = `${student.firstName || ''} ${student.lastName || ''}`.trim();
+            const baseName = sanitizeIdFilenamePart(fullName, student.id);
             const btn = document.getElementById('download-id-btn');
             btn.disabled = true;
             try {
                 btn.innerText = 'Generating Front...';
                 const front = await composeIDFace(student, 'front', null);
-                triggerPngDownload(front, `Student_ID_Front_${student.id}.png`);
-                await new Promise(r => setTimeout(r, 700));
+                const frontBytes = await canvasToPngBytes(front);
                 btn.innerText = 'Generating Back...';
                 // Download QR is generated from the independent download ID_LAYOUT.
                 const qrSvg = await buildQrSvgForLayout(student, ID_LAYOUT);
                 const back = await composeIDFace(student, 'back', qrSvg);
-                triggerPngDownload(back, `Student_ID_Back_${student.id}.png`);
+                const backBytes = await canvasToPngBytes(back);
+                btn.innerText = 'Creating ZIP...';
+                const zipBlob = createStoredZipBlob([
+                    { name: `${baseName}_Front.png`, data: frontBytes },
+                    { name: `${baseName}_Back.png`, data: backBytes }
+                ]);
+                triggerBlobDownload(zipBlob, `${baseName}.zip`);
             } catch (err) {
                 console.error("Download Error:", err);
-                showModal('Download Error', 'Could not generate the ID images. Please try again.');
+                showModal('Download Error', 'Could not generate the ID ZIP file. Please try again.');
             } finally {
                 btn.innerHTML = `<i class="fa-solid fa-download"></i> Download ID Cards`;
                 btn.disabled = false;
@@ -2614,8 +2751,10 @@
         }
         const ATTENDANCE_GROUP_CLASS = { 'የወጣቶች': 9, 'ማእከላዊያን': 10, 'ታዳጊ': 11 };
         function attendanceGroupClassNumber(group) {
-            const g = String(group || '').trim();
-            if (g === 'ማእከላዋያን' || g === 'ማዕከላዊያን') return 10;
+            const g = String(group || '').replace(/\s+/g, ' ').trim();
+            if (g === 'የወጣቶች' || g === 'ወጣቶች') return 9;
+            if (g === 'ማእከላዊያን' || g === 'ማእከላውያን' || g === 'ማእከላዋያን' || g === 'ማዕከላዊያን' || g === 'ማዕከላውያን' || g === 'ማዕከላዋያን') return 10;
+            if (g === 'ታዳጊ' || g === 'ታዳጊዎች') return 11;
             return Number(ATTENDANCE_GROUP_CLASS[g] || 0);
         }
         function attendanceBucketForStudent(student) {
@@ -3928,18 +4067,18 @@
             }
         }
 
-        async function fhLazyFetchClassRoster(classNum) {
+        async function fhLazyFetchClassRoster(classNum, forceRefresh = false) {
             const key = String(classNum);
-            if (!isLazyMode() && !fhLoadedClasses.has(key) && classStudentsOf(classNum).length > 0) {
+            if (!forceRefresh && !isLazyMode() && !fhLoadedClasses.has(key) && classStudentsOf(classNum).length > 0) {
                 fhLoadedClasses.add(key);
-                return;
+                return false;
             }
-            if (fhLoadedClasses.has(key)) return;
+            if (!forceRefresh && fhLoadedClasses.has(key)) return false;
             if (!fbInitialized) await loadFirebase();
-            if (!fbReady || !navigator.onLine) return;
+            if (!fbReady || !navigator.onLine) return false;
 
             const wanted = Number(getCleanClassNumber(classNum));
-            if (!Number.isInteger(wanted) || wanted < 1) return;
+            if (!Number.isInteger(wanted) || wanted < 1) return false;
 
             try {
                 if (FH_APP_CFG.isFre) {
@@ -3951,7 +4090,7 @@
                             .map(s => ({ ...s, _summaryOnly: true }));
                         fhMergeStudentsIntoMemory(list, true);
                         fhLoadedClasses.add(key);
-                        return;
+                        return true;
                     }
                     // One-time migration fallback if studentIndexByClass wasn't created yet
                     const allSnap = await fb.get(fb.studentsRef);
@@ -3967,58 +4106,32 @@
                         }).map(s => fhStudentSummary(s));
                         fhMergeStudentsIntoMemory(matched, true);
                         fhLoadedClasses.add(key);
+                        return true;
                     }
+                    return false;
                 } else {
-                    // Mezmur & Education: roster mirror has no heavy pics; query by className (1..8) or attendanceGroup (9..11)
+                    // Mezmur & Education: roster mirror is tiny (no photos). Fetch directly so
+                    // spelling variants, whitespace, or missing RTDB indexes never hide students.
+                    const beforeJson = JSON.stringify(students);
+                    const allSnap = await fb.get(fb.studentsRef);
                     let matched = [];
-                    if (wanted >= 1 && wanted <= 8 && fb.query && fb.orderByChild && fb.equalTo) {
-                        for (const candidate of ['Class ' + wanted, String(wanted)]) {
-                            try {
-                                const q = fb.query(fb.studentsRef, fb.orderByChild('className'), fb.equalTo(candidate));
-                                const qSnap = await fb.get(q);
-                                if (qSnap && qSnap.exists()) {
-                                    const val = qSnap.val();
-                                    const found = (Array.isArray(val) ? val : Object.values(val || {})).filter(Boolean);
-                                    if (found.length) matched = matched.concat(found);
-                                }
-                            } catch (qe) {
-                                console.warn('Indexed className query fallback:', qe);
+                    if (allSnap && allSnap.exists()) {
+                        const allList = (Array.isArray(allSnap.val()) ? allSnap.val() : Object.values(allSnap.val() || {}))
+                            .filter(s => s && s.id && !SAMPLE_STUDENT_IDS.includes(String(s.id)));
+                        matched = allList.filter(s => {
+                            if (wanted >= 9 && wanted <= 11) {
+                                return attendanceGroupClassNumber(s.attendanceGroup) === wanted || Number(getCleanClassNumber(s.className)) === wanted;
                             }
-                        }
-                    } else if (wanted >= 9 && wanted <= 11 && fb.query && fb.orderByChild && fb.equalTo) {
-                        const groupCandidates = wanted === 9 ? ['የወጣቶች'] : wanted === 10 ? ['ማእከላዊያን', 'ማእከላዋያን', 'ማዕከላዊያን'] : ['ታዳጊ'];
-                        for (const grp of groupCandidates) {
-                            try {
-                                const q = fb.query(fb.studentsRef, fb.orderByChild('attendanceGroup'), fb.equalTo(grp));
-                                const qSnap = await fb.get(q);
-                                if (qSnap && qSnap.exists()) {
-                                    const val = qSnap.val();
-                                    const found = (Array.isArray(val) ? val : Object.values(val || {})).filter(Boolean);
-                                    if (found.length) matched = matched.concat(found);
-                                }
-                            } catch (qe) {
-                                console.warn('Indexed attendanceGroup query fallback:', qe);
-                            }
-                        }
+                            return Number(getCleanClassNumber(s.className)) === wanted;
+                        });
                     }
-                    if (!matched.length) {
-                        const allSnap = await fb.get(fb.studentsRef);
-                        if (allSnap && allSnap.exists()) {
-                            const allList = (Array.isArray(allSnap.val()) ? allSnap.val() : Object.values(allSnap.val() || {}))
-                                .filter(s => s && !SAMPLE_STUDENT_IDS.includes(String(s.id)));
-                            matched = allList.filter(s => {
-                                if (wanted >= 9 && wanted <= 11) {
-                                    return attendanceGroupClassNumber(s.attendanceGroup) === wanted || Number(getCleanClassNumber(s.className)) === wanted;
-                                }
-                                return Number(getCleanClassNumber(s.className)) === wanted;
-                            });
-                        }
-                    }
-                    fhMergeStudentsIntoMemory(matched, true);
+                    if (matched.length) fhMergeStudentsIntoMemory(matched, true);
                     fhLoadedClasses.add(key);
+                    return JSON.stringify(students) !== beforeJson;
                 }
             } catch (e) {
                 console.warn('Lazy class roster fetch failed:', e);
+                return false;
             }
         }
 
