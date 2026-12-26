@@ -3043,7 +3043,13 @@
             } catch (e) {}
             try {
                 if (typeof idbGet === 'function') {
-                    const rec = await idbGet('__fh_offline_auth__');
+                    const rec = await new Promise((resolve) => {
+                        const timer = setTimeout(() => resolve(null), 2000);
+                        Promise.resolve(idbGet('__fh_offline_auth__')).then(
+                            (v) => { clearTimeout(timer); resolve(v); },
+                            () => { clearTimeout(timer); resolve(null); }
+                        );
+                    });
                     if (rec && rec.uid === FH_APP_CFG.allowedUid && rec.hash && rec.salt) {
                         try { window.localStorage.setItem(FH_OFFLINE_AUTH_KEY, JSON.stringify(rec)); } catch (e) {}
                         return rec;
@@ -3149,14 +3155,17 @@
                         import("https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js"),
                         import("https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js"),
                         import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
-                    ]), 12000, 'firebase/load-timeout');
+                    ]), 30000, 'firebase/load-timeout');
                     let app;
+                    const namedApp = FH_APP_CFG.appName.replace(/\s+/g, '');
                     try {
                         app = FH_APP_CFG.isFre
                             ? fa.initializeApp(firebaseConfig)
-                            : fa.initializeApp(firebaseConfig, FH_APP_CFG.appName.replace(/\s+/g, ''));
+                            : fa.initializeApp(firebaseConfig, namedApp);
                     } catch (dupErr) {
-                        app = fa.getApps()[0] || fa.initializeApp(firebaseConfig);
+                        app = (fa.getApps().find(a => a && a.name === (FH_APP_CFG.isFre ? '[DEFAULT]' : namedApp)))
+                            || fa.getApps()[0]
+                            || fa.initializeApp(firebaseConfig);
                     }
                     const db = fdb.getDatabase(app);
                     const auth = fAuth.getAuth(app);
@@ -3196,6 +3205,68 @@
             return fb.ref(fb.db, full);
         }
 
+        async function fhVerifyPasswordViaRest(password) {
+            const url = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(firebaseConfig.apiKey);
+            const controller = (typeof AbortController === 'function') ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: FH_APP_CFG.loginEmail,
+                        password: String(password),
+                        returnSecureToken: true
+                    }),
+                    signal: controller ? controller.signal : undefined
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data && data.localId) {
+                    return { ok: true, uid: data.localId };
+                }
+                const errMsg = String(data?.error?.message || '').toUpperCase();
+                if (
+                    errMsg.includes('INVALID_LOGIN_CREDENTIALS') ||
+                    errMsg.includes('INVALID_PASSWORD') ||
+                    errMsg.includes('EMAIL_NOT_FOUND')
+                ) {
+                    return { ok: false, code: 'auth/invalid-credential', message: 'Incorrect password.' };
+                }
+                if (errMsg.includes('TOO_MANY_ATTEMPTS')) {
+                    return { ok: false, code: 'auth/too-many-requests', message: 'Too many attempts. Please wait and try again.' };
+                }
+                return { ok: false, code: errMsg || ('http-' + res.status), message: errMsg || 'Sign in failed.' };
+            } catch (e) {
+                return { ok: false, code: 'auth/network-request-failed', message: e?.message || 'Network error' };
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+
+        function fhCompleteBackgroundSdkAuth(password) {
+            (async () => {
+                try {
+                    if (!fbInitialized) await loadFirebase();
+                    if (!fbInitialized || !fb || fhLoggedOutExplicitly) return;
+                    const u = fb.auth && fb.auth.currentUser;
+                    if (u && u.uid === FH_APP_CFG.allowedUid) {
+                        fbReady = true;
+                        if (typeof syncAfterOnlineAuth === 'function') syncAfterOnlineAuth().catch(() => {});
+                        return;
+                    }
+                    fhSigningInManually = true;
+                    const cred = await fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, password);
+                    if (cred && cred.user && cred.user.uid === FH_APP_CFG.allowedUid && !fhLoggedOutExplicitly) {
+                        fbReady = true;
+                        if (typeof syncAfterOnlineAuth === 'function') syncAfterOnlineAuth().catch(() => {});
+                    }
+                } catch (e) {
+                } finally {
+                    fhSigningInManually = false;
+                }
+            })();
+        }
+
         function bindAuthForm() {
             const form = document.getElementById('fh-auth-card');
             if (!form || form.dataset.bound) return;
@@ -3229,14 +3300,15 @@
                 };
 
                 try {
+                    let lastNetworkErrCode = '';
                     if (navigator.onLine) {
-                        if (!fbInitialized) await loadFirebase();
+                        // Fast path: if Firebase SDK is already loaded, sign in directly.
                         if (fbInitialized && fb) {
                             fhSigningInManually = true;
                             try {
                                 const credential = await fhWithTimeout(
                                     fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, password),
-                                    12000,
+                                    10000,
                                     'auth/network-request-failed'
                                 );
                                 if (credential.user.uid !== FH_APP_CFG.allowedUid) {
@@ -3255,19 +3327,38 @@
                                     showFirebaseLogin(msg);
                                     return;
                                 }
+                                lastNetworkErrCode = code;
                             } finally {
                                 fhSigningInManually = false;
                             }
                         }
+
+                        // Fast REST verification fallback (bypasses slow ESM CDN downloads and IndexedDB auth locks).
+                        const restRes = await fhVerifyPasswordViaRest(password);
+                        if (restRes.ok) {
+                            if (restRes.uid !== FH_APP_CFG.allowedUid) {
+                                showFirebaseLogin('This account UID is not authorized.');
+                                return;
+                            }
+                            finishLoginSuccess(false);
+                            fhCompleteBackgroundSdkAuth(password);
+                            return;
+                        }
+                        if (restRes.code !== 'auth/network-request-failed') {
+                            showFirebaseLogin(restRes.message || 'Sign in failed.');
+                            return;
+                        }
+                        lastNetworkErrCode = restRes.code;
                     }
 
                     // Offline login verification using hash saved after first online login
                     const res = await fhVerifyOfflinePassword(password);
                     if (res.ok) {
                         finishLoginSuccess(false);
+                        if (navigator.onLine) fhCompleteBackgroundSdkAuth(password);
                     } else if (res.reason === 'no_record') {
                         showFirebaseLogin(navigator.onLine
-                            ? 'Connection is slow. Please check internet and try again.'
+                            ? ('Unable to reach sign-in server' + (lastNetworkErrCode ? ' (' + lastNetworkErrCode + ')' : '') + '. Please try again.')
                             : 'Internet connection is required the first time you sign in.');
                     } else {
                         showFirebaseLogin('Incorrect password.');
