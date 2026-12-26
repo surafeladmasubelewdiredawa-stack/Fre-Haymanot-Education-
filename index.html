@@ -3541,7 +3541,10 @@
             const btnLabels = { file: 'Clear File', password: 'Clear Password', all: 'Clear All' };
             if (confirmText) confirmText.textContent = msgs[action] || msgs.file;
             if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = btnLabels[action] || 'Clear'; }
-            if (confirmBar) confirmBar.classList.remove('hidden');
+            if (confirmBar) {
+                confirmBar.classList.remove('hidden');
+                try { confirmBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+            }
             if (typeof fhSyncBackHistory === 'function') fhSyncBackHistory();
         }
         window.promptDataUsageAction = promptDataUsageAction;
@@ -3568,27 +3571,51 @@
         }
         window.executeDataUsageAction = executeDataUsageAction;
 
+        function fhSoftTimeout(promise, ms = 1500) {
+            return new Promise((resolve) => {
+                let done = false;
+                const finish = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
+                const timer = setTimeout(() => finish(undefined), ms);
+                Promise.resolve(promise).then(finish, () => finish(undefined));
+            });
+        }
+
+        function fhClearEducationAuthKeys() {
+            const appTag = FH_APP_CFG.appName.replace(/\s+/g, '');
+            const apiKey = (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey) ? String(firebaseConfig.apiKey) : '';
+            try { window.localStorage.removeItem(FH_OFFLINE_AUTH_KEY); } catch (e) {}
+            try { window.localStorage.removeItem(FH_SESSION_ACTIVE_KEY); } catch (e) {}
+            try {
+                const allKeys = [];
+                for (let i = 0; i < window.localStorage.length; i++) {
+                    const k = window.localStorage.key(i);
+                    if (k) allKeys.push(k);
+                }
+                allKeys.forEach(k => {
+                    if (
+                        (k.startsWith('firebase:authUser') || k.startsWith('firebase:redirectUser') || k.startsWith('firebase:persistence')) &&
+                        ((apiKey && k.includes(apiKey)) || (appTag && k.includes(appTag)))
+                    ) {
+                        try { window.localStorage.removeItem(k); } catch (e) {}
+                    }
+                });
+            } catch (e) {}
+        }
+
         async function clearSavedPasswordData() {
             const btn = document.getElementById('settings-clear-confirm-btn');
             if (btn) { btn.disabled = true; btn.textContent = 'Clearing...'; }
             try {
-                fhSessionPassword = '';
-                fhSetSessionActive(false);
-                try { window.localStorage.removeItem(FH_OFFLINE_AUTH_KEY); } catch (e) {}
-                try { window.localStorage.removeItem(FH_SESSION_ACTIVE_KEY); } catch (e) {}
-                try {
-                    const allKeys = [];
-                    for (let i = 0; i < window.localStorage.length; i++) {
-                        const k = window.localStorage.key(i);
-                        if (k) allKeys.push(k);
-                    }
-                    allKeys.forEach(k => {
-                        if (k.startsWith('firebase:authUser') || k.startsWith('firebase:redirectUser') || k.startsWith('firebase:persistence')) {
-                            try { window.localStorage.removeItem(k); } catch (e) {}
-                        }
-                    });
-                } catch (e) {}
-                try {
+                fhLoggedOutExplicitly = true;
+                fhSessionActiveMemory = false;
+                fhSessionPassword = null;
+                fbReady = false;
+                authWaitPromise = null;
+                authWaitResolve = null;
+                fhClearEducationAuthKeys();
+                try { unsubscribeAllCloudListeners(); } catch (e) {}
+                try { if (typeof closeCam === 'function') closeCam(); } catch (e) {}
+                await fhSoftTimeout((async () => {
                     const db = await idbOpen();
                     await new Promise((res) => {
                         const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -3599,19 +3626,20 @@
                         tx.onerror = res;
                         tx.onabort = res;
                     });
-                } catch (e) {}
-                if (typeof fbInitialized !== 'undefined' && fbInitialized && fb && fb.auth) {
-                    try { await fb.signOut(fb.auth); } catch (e) {}
-                }
-                fbReady = false;
-                try { unsubscribeAllCloudListeners(); } catch (e) {}
-                try { if (typeof closeCam === 'function') closeCam(); } catch (e) {}
+                })(), 1500);
+                // Re-ensure localStorage keys stay cleared after any pending async write.
+                fhClearEducationAuthKeys();
+                try { window.localStorage.setItem(FH_SESSION_ACTIVE_KEY, '0'); } catch (e) {}
                 _fhResetDataUsageUI();
                 try { closeSettingsPage(true); } catch (e) {}
                 showFirebaseLogin('');
                 showToastApp('Saved password cleared');
+                if (typeof fbInitialized !== 'undefined' && fbInitialized && fb && fb.auth) {
+                    fhSoftTimeout(fb.signOut(fb.auth), 2000).catch(() => {});
+                }
             } catch (e) {
                 console.warn('Clear password error:', e);
+                showFirebaseLogin('');
                 showToastApp('Error clearing password');
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = 'Clear'; }
@@ -3623,16 +3651,32 @@
             const btn = document.getElementById('settings-clear-confirm-btn');
             if (btn) { btn.disabled = true; btn.textContent = 'Clearing...'; }
             try {
-                fhSessionPassword = '';
-                fhSetSessionActive(false);
+                fhLoggedOutExplicitly = true;
+                fhSessionActiveMemory = false;
+                fhSessionPassword = null;
+                fbReady = false;
+                authWaitPromise = null;
+                authWaitResolve = null;
                 try { unsubscribeAllCloudListeners(); } catch (e) {}
+                // Sweep ONLY Education's own localStorage keys (keeps Fre, Mezmur, and PWA install state safe).
+                fhClearEducationAuthKeys();
                 try {
-                    if (window.caches && caches.keys) {
-                        const keys = await caches.keys();
-                        await Promise.all(keys.map(k => caches.delete(k).catch(() => false)));
+                    const allKeys = [];
+                    for (let i = 0; i < window.localStorage.length; i++) {
+                        const k = window.localStorage.key(i);
+                        if (k) allKeys.push(k);
                     }
+                    allKeys.forEach(k => {
+                        if (
+                            k.startsWith(FH_APP_CFG.lsPrefix) ||
+                            k === FH_OFFLINE_AUTH_KEY ||
+                            k === FH_SESSION_ACTIVE_KEY ||
+                            k === FH_LAZY_KEY
+                        ) {
+                            try { window.localStorage.removeItem(k); } catch (e) {}
+                        }
+                    });
                 } catch (e) {}
-                try { window.localStorage.clear(); } catch (e) {}
                 try {
                     const sKeys = [];
                     for (let i = 0; i < window.sessionStorage.length; i++) {
@@ -3641,7 +3685,13 @@
                     }
                     sKeys.forEach(k => { try { window.sessionStorage.removeItem(k); } catch (e) {} });
                 } catch (e) {}
-                try {
+                await fhSoftTimeout((async () => {
+                    if (window.caches && caches.keys) {
+                        const keys = await caches.keys();
+                        await Promise.all(keys.map(k => caches.delete(k).catch(() => false)));
+                    }
+                })(), 1500);
+                await fhSoftTimeout((async () => {
                     const db = await idbOpen();
                     await new Promise((res) => {
                         const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -3651,22 +3701,7 @@
                         tx.onabort = res;
                     });
                     await idbSet('__fh_lazy_sync_mode__', '1');
-                } catch (e) {}
-                try {
-                    if (window.indexedDB && typeof window.indexedDB.databases === 'function') {
-                        const dbs = await window.indexedDB.databases();
-                        for (const info of (dbs || [])) {
-                            const name = info && info.name ? String(info.name) : '';
-                            if (!name || name === IDB_NAME) continue;
-                            if (name.endsWith('AttendanceBackup') || name === 'freHaymanotBackup') continue;
-                            try { window.indexedDB.deleteDatabase(name); } catch (de) {}
-                        }
-                    }
-                } catch (e) {}
-                if (typeof fbInitialized !== 'undefined' && fbInitialized && fb && fb.auth) {
-                    try { await fb.signOut(fb.auth); } catch (e) {}
-                }
-                fbReady = false;
+                })(), 1500);
                 if (typeof scanSessions === 'object' && scanSessions) {
                     Object.values(scanSessions).forEach(s => { if (s && s.timer) clearInterval(s.timer); });
                 }
@@ -3688,6 +3723,7 @@
                 fhLoadedMarkClasses = new Set();
                 fhLoadedHistoryClasses = new Set();
                 fhLazyModeMemory = true;
+                try { window.localStorage.setItem(FH_SESSION_ACTIVE_KEY, '0'); } catch (e) {}
                 try { localStorage.setItem(FH_LAZY_KEY, '1'); } catch (e) {}
                 ['class-students-container', 'student-id-card', 'attendance-table-body', 'history-list-container', 'history-table-container', 'updated-records-list', 'updated-records-detail'].forEach(domId => {
                     const el = document.getElementById(domId);
@@ -3698,8 +3734,12 @@
                 try { refreshVisibleViews(); } catch (e) {}
                 showFirebaseLogin('');
                 showToastApp('All local data & password cleared');
+                if (typeof fbInitialized !== 'undefined' && fbInitialized && fb && fb.auth) {
+                    fhSoftTimeout(fb.signOut(fb.auth), 2000).catch(() => {});
+                }
             } catch (e) {
                 console.warn('Clear all error:', e);
+                showFirebaseLogin('');
                 showToastApp('Error clearing data');
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = 'Clear'; }
