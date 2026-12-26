@@ -1132,7 +1132,7 @@
             updateAttendanceTableFab('attendance-root');
         }
 
-        function openClassStudents(classNum) { document.getElementById('class-list-title').innerText = `Class ${classNum}`; const container = document.getElementById('class-students-container'); container.innerHTML = ''; const classStudents = students.filter(s => getCleanClassNumber(s.className) == classNum); if (classStudents.length === 0) { container.innerHTML = `<p class="text-slate-400 text-center py-10 apk-surface">No students found in this class.</p>`; } else { classStudents.forEach(student => { const btn = document.createElement('button'); btn.className = "w-full min-h-[60px] text-left px-3.5 py-3 rounded-2xl bg-[#0f1623] border border-white/[0.08] active:bg-[#151e2e] active:scale-[0.985] font-medium text-slate-100 flex items-center gap-3 transition-all"; let avatar = `<div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 flex items-center justify-center font-bold text-sm shrink-0">${(student.firstName || '?').charAt(0)}</div>`; if (student.pic) avatar = `<img src="${student.pic}" class="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" onerror="this.src='https://placehold.co/100x100/6366f1/ffffff?text=${(student.firstName || '?').charAt(0)}'">`; btn.innerHTML = `${avatar} <div class="min-w-0 flex-1"><div class="font-semibold text-sm text-slate-100 truncate">${student.firstName || ''} ${student.lastName || ''}</div><div class="text-[11px] text-slate-400 font-mono truncate">ID: ${student.id}</div></div><svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>`; btn.onclick = () => openStudentDetail(student.id); container.appendChild(btn); }); } showView('class-list'); }
+        function openClassStudents(classNum, skipRefresh = false) { document.getElementById('class-list-title').innerText = `Class ${classNum}`; const container = document.getElementById('class-students-container'); container.innerHTML = ''; const classStudents = students.filter(s => getCleanClassNumber(s.className) == classNum); if (classStudents.length === 0) { container.innerHTML = `<p class="text-slate-400 text-center py-10 apk-surface">No students found in this class.</p>`; } else { classStudents.forEach(student => { const btn = document.createElement('button'); btn.className = "w-full min-h-[60px] text-left px-3.5 py-3 rounded-2xl bg-[#0f1623] border border-white/[0.08] active:bg-[#151e2e] active:scale-[0.985] font-medium text-slate-100 flex items-center gap-3 transition-all"; let avatar = `<div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 flex items-center justify-center font-bold text-sm shrink-0">${(student.firstName || '?').charAt(0)}</div>`; if (student.pic) avatar = `<img src="${student.pic}" class="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" onerror="this.src='https://placehold.co/100x100/6366f1/ffffff?text=${(student.firstName || '?').charAt(0)}'">`; btn.innerHTML = `${avatar} <div class="min-w-0 flex-1"><div class="font-semibold text-sm text-slate-100 truncate">${student.firstName || ''} ${student.lastName || ''}</div><div class="text-[11px] text-slate-400 font-mono truncate">ID: ${student.id}</div></div><svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>`; btn.onclick = () => openStudentDetail(student.id); container.appendChild(btn); }); } showView('class-list'); if (!skipRefresh && navigator.onLine && typeof fhLazyFetchClassRoster === 'function') { fhLazyFetchClassRoster(classNum, true).then(changed => { const titleEl = document.getElementById('class-list-title'); const viewEl = document.getElementById('view-class-list'); if (changed && viewEl && !viewEl.classList.contains('hidden') && titleEl && titleEl.innerText === `Class ${classNum}`) openClassStudents(classNum, true); }); } }
 
         function openStudentDetail(id) {
             const student = students.find(s => s.id === id);
@@ -1330,13 +1330,19 @@
         function saveAttendanceData(data, onlyStudentIds = null) {
             localStorage.setItem('churchAttendance', JSON.stringify(data));
             if (typeof idbSet === 'function') idbSet('churchAttendance', data);
-            if (!applyingRemote && typeof markCloudPending === 'function') markCloudPending('pending_attendance_sync');
+            if (!applyingRemote && typeof markCloudPending === 'function') {
+                markCloudPending('pending_attendance_sync');
+                if (typeof addPendingStudentIds === 'function') addPendingStudentIds('pending_attendance_ids', onlyStudentIds);
+            }
             if (typeof pushAttendanceToFirebase === 'function') pushAttendanceToFirebase(onlyStudentIds);
         }
         function saveMarksData(data, onlyStudentIds = null) {
             localStorage.setItem('churchMarks', JSON.stringify(data));
             if (typeof idbSet === 'function') idbSet('churchMarks', data);
-            if (!applyingRemote && typeof markCloudPending === 'function') markCloudPending('pending_marks_sync');
+            if (!applyingRemote && typeof markCloudPending === 'function') {
+                markCloudPending('pending_marks_sync');
+                if (typeof addPendingStudentIds === 'function') addPendingStudentIds('pending_marks_ids', onlyStudentIds);
+            }
             if (typeof pushMarksToFirebase === 'function') pushMarksToFirebase(onlyStudentIds);
         }
         // v21 stored both screens in churchAttendance. Preserve a backup, then
@@ -4110,22 +4116,47 @@
                     }
                     return false;
                 } else {
-                    // Mezmur & Education: roster mirror is tiny (no photos). Fetch directly so
-                    // spelling variants, whitespace, or missing RTDB indexes never hide students.
+                    // Mezmur & Education follow Fre authoritatively: fetch the lightweight
+                    // roster mirror and reconcile adds, edits, group/class moves, and deletes.
+                    try { clearCloudPending('pending_students_sync'); } catch (e) {}
                     const beforeJson = JSON.stringify(students);
                     const allSnap = await fb.get(fb.studentsRef);
-                    let matched = [];
                     if (allSnap && allSnap.exists()) {
                         const allList = (Array.isArray(allSnap.val()) ? allSnap.val() : Object.values(allSnap.val() || {}))
                             .filter(s => s && s.id && !SAMPLE_STUDENT_IDS.includes(String(s.id)));
-                        matched = allList.filter(s => {
-                            if (wanted >= 9 && wanted <= 11) {
-                                return attendanceGroupClassNumber(s.attendanceGroup) === wanted || Number(getCleanClassNumber(s.className)) === wanted;
-                            }
-                            return Number(getCleanClassNumber(s.className)) === wanted;
+                        const byRemoteId = new Map(allList.map(s => [String(s.id), s]));
+                        const nextList = [];
+                        const seenIds = new Set();
+                        // Keep only students that still exist in Fre, updating identity/group/class fields from Fre.
+                        (Array.isArray(students) ? students : []).forEach(localSt => {
+                            if (!localSt || !localSt.id) return;
+                            const sid = String(localSt.id);
+                            const remoteSt = byRemoteId.get(sid);
+                            if (!remoteSt) return; // Deleted in Fre
+                            nextList.push({
+                                ...localSt,
+                                ...remoteSt
+                            });
+                            seenIds.add(sid);
                         });
+                        // Add any newly registered or moved students belonging to the requested class/group.
+                        allList.forEach(remoteSt => {
+                            const sid = String(remoteSt.id);
+                            if (seenIds.has(sid)) return;
+                            const matchesWanted = (wanted >= 9 && wanted <= 11)
+                                ? (attendanceGroupClassNumber(remoteSt.attendanceGroup) === wanted || Number(getCleanClassNumber(remoteSt.className)) === wanted)
+                                : (Number(getCleanClassNumber(remoteSt.className)) === wanted);
+                            if (matchesWanted || !isLazyMode()) {
+                                nextList.push(remoteSt);
+                                seenIds.add(sid);
+                            }
+                        });
+                        students = nextList;
+                    } else {
+                        students = [];
                     }
-                    if (matched.length) fhMergeStudentsIntoMemory(matched, true);
+                    try { localStorage.setItem('churchStudents', JSON.stringify(students)); } catch (e) {}
+                    try { if (typeof idbSet === 'function') idbSet('churchStudents', students); } catch (e) {}
                     fhLoadedClasses.add(key);
                     return JSON.stringify(students) !== beforeJson;
                 }
@@ -4519,10 +4550,12 @@
             if (typeof migrateLocalHistoryToCloud === 'function') migrateLocalHistoryToCloud();
             if (typeof syncPendingHistoryToFirebase === 'function') await syncPendingHistoryToFirebase();
             if (typeof syncPendingHistoryDeletions === 'function') await syncPendingHistoryDeletions();
+            // Always flush queued offline updates even in lazy mode. Education follows Fre's roster authoritatively.
+            if (FH_APP_CFG.isFre && localStorage.getItem('pending_students_sync') === '1' && Array.isArray(students) && students.length > 0) await pushStudentsToFirebase();
+            else if (!FH_APP_CFG.isFre) { try { clearCloudPending('pending_students_sync'); } catch (e) {} }
+            if (localStorage.getItem('pending_attendance_sync') === '1') await pushAttendanceToFirebase();
+            if (localStorage.getItem('pending_marks_sync') === '1') await pushMarksToFirebase();
             if (!isLazyMode()) {
-                if (localStorage.getItem('pending_students_sync') === '1' && Array.isArray(students) && students.length > 0) await pushStudentsToFirebase();
-                if (localStorage.getItem('pending_attendance_sync') === '1') await pushAttendanceToFirebase();
-                if (localStorage.getItem('pending_marks_sync') === '1') await pushMarksToFirebase();
                 if (typeof loadHistoryFromFirebase === 'function') loadHistoryFromFirebase();
                 if (typeof subscribeCloudData === 'function') subscribeCloudData();
                 if (FH_APP_CFG.isFre && Array.isArray(students) && students.length && localStorage.getItem('fh_student_index_seeded_v2') !== '1') {
@@ -4661,6 +4694,12 @@
                     const pendingValue = await idbGet(pendingKey);
                     if (pendingValue === '1' && localStorage.getItem(pendingKey) !== '1') localStorage.setItem(pendingKey, '1');
                 }
+                for (const idQueueKey of ['pending_attendance_ids', 'pending_marks_ids']) {
+                    const queuedIds = await idbGet(idQueueKey);
+                    if (Array.isArray(queuedIds) && queuedIds.length && !localStorage.getItem(idQueueKey)) {
+                        localStorage.setItem(idQueueKey, JSON.stringify(queuedIds));
+                    }
+                }
                 if (restored) {
                     refreshVisibleViews();
                     autoOpenFirstStudentID();
@@ -4681,6 +4720,32 @@
             localStorage.removeItem(key);
             if (typeof idbSet === 'function') idbSet(key, null);
         }
+        function getPendingStudentIds(queueKey) {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(queueKey) || '[]');
+                return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+            } catch (e) { return []; }
+        }
+        function addPendingStudentIds(queueKey, ids) {
+            if (!Array.isArray(ids) || !ids.length) return;
+            const merged = new Set(getPendingStudentIds(queueKey));
+            ids.forEach(id => { if (id !== undefined && id !== null && String(id)) merged.add(String(id)); });
+            const arr = Array.from(merged);
+            try { localStorage.setItem(queueKey, JSON.stringify(arr)); } catch (e) {}
+            if (typeof idbSet === 'function') idbSet(queueKey, arr);
+        }
+        function removePendingStudentIds(queueKey, syncedIds) {
+            const done = new Set((Array.isArray(syncedIds) ? syncedIds : []).map(String));
+            const remaining = getPendingStudentIds(queueKey).filter(id => !done.has(id));
+            if (remaining.length) {
+                try { localStorage.setItem(queueKey, JSON.stringify(remaining)); } catch (e) {}
+                if (typeof idbSet === 'function') idbSet(queueKey, remaining);
+            } else {
+                try { localStorage.removeItem(queueKey); } catch (e) {}
+                if (typeof idbSet === 'function') idbSet(queueKey, null);
+            }
+            return remaining.length;
+        }
         function persistStudents() {
             const snapshot = JSON.stringify(students);
             try { localStorage.setItem('churchStudents', snapshot); }
@@ -4696,6 +4761,10 @@
             try { pushStudentsToFirebase(); } catch (e) { console.warn('Cloud sync start failed:', e); }
         }
         async function pushStudentsToFirebase() {
+            if (!FH_APP_CFG.isFre) {
+                try { clearCloudPending('pending_students_sync'); } catch (e) {}
+                return;
+            }
             if (!fbReady || !navigator.onLine || applyingRemote) return;
             if (isLazyMode()) {
                 if (!students.length) return;
@@ -4733,16 +4802,23 @@
             const data = getAttendanceData();
             setSyncBadge('syncing');
             try {
-                if (isLazyMode() || (Array.isArray(onlyStudentIds) && onlyStudentIds.length)) {
-                    const ids = Array.isArray(onlyStudentIds) && onlyStudentIds.length ? onlyStudentIds : Object.keys(data);
+                const queuedIds = getPendingStudentIds('pending_attendance_ids');
+                const explicitIds = Array.isArray(onlyStudentIds) && onlyStudentIds.length ? onlyStudentIds.map(String) : null;
+                if (isLazyMode() || explicitIds || queuedIds.length) {
+                    const ids = Array.from(new Set([...(explicitIds || []), ...queuedIds]));
+                    const targetIds = ids.length ? ids : Object.keys(data);
                     const updates = {};
-                    ids.forEach(sid => { updates[String(sid)] = data[sid] ?? null; });
+                    targetIds.forEach(sid => { updates[String(sid)] = data[sid] ?? null; });
                     if (Object.keys(updates).length) await fb.update(fb.attRef, updates);
-                    clearCloudPending('pending_attendance_sync');
+                    const left = removePendingStudentIds('pending_attendance_ids', targetIds);
+                    if (left === 0) clearCloudPending('pending_attendance_sync');
                 } else {
                     const snapshot = JSON.stringify(data);
                     await fb.set(fb.attRef, JSON.parse(snapshot));
-                    if (JSON.stringify(getAttendanceData()) === snapshot) clearCloudPending('pending_attendance_sync');
+                    if (JSON.stringify(getAttendanceData()) === snapshot) {
+                        clearCloudPending('pending_attendance_sync');
+                        removePendingStudentIds('pending_attendance_ids', Object.keys(data));
+                    }
                 }
                 setSyncBadge('on');
             } catch (e) {
@@ -4756,16 +4832,23 @@
             const data = getMarksData();
             setSyncBadge('syncing');
             try {
-                if (isLazyMode() || (Array.isArray(onlyStudentIds) && onlyStudentIds.length)) {
-                    const ids = Array.isArray(onlyStudentIds) && onlyStudentIds.length ? onlyStudentIds : Object.keys(data);
+                const queuedIds = getPendingStudentIds('pending_marks_ids');
+                const explicitIds = Array.isArray(onlyStudentIds) && onlyStudentIds.length ? onlyStudentIds.map(String) : null;
+                if (isLazyMode() || explicitIds || queuedIds.length) {
+                    const ids = Array.from(new Set([...(explicitIds || []), ...queuedIds]));
+                    const targetIds = ids.length ? ids : Object.keys(data);
                     const updates = {};
-                    ids.forEach(sid => { updates[String(sid)] = data[sid] ?? null; });
+                    targetIds.forEach(sid => { updates[String(sid)] = data[sid] ?? null; });
                     if (Object.keys(updates).length) await fb.update(fb.markRef, updates);
-                    clearCloudPending('pending_marks_sync');
+                    const left = removePendingStudentIds('pending_marks_ids', targetIds);
+                    if (left === 0) clearCloudPending('pending_marks_sync');
                 } else {
                     const snapshot = JSON.stringify(data);
                     await fb.set(fb.markRef, JSON.parse(snapshot));
-                    if (JSON.stringify(getMarksData()) === snapshot) clearCloudPending('pending_marks_sync');
+                    if (JSON.stringify(getMarksData()) === snapshot) {
+                        clearCloudPending('pending_marks_sync');
+                        removePendingStudentIds('pending_marks_ids', Object.keys(data));
+                    }
                 }
                 setSyncBadge('on');
             } catch (e) {
@@ -4787,13 +4870,15 @@
             if (unsubscribeStudents) { try { unsubscribeStudents(); } catch (e) {} }
             unsubscribeStudents = fb.onValue(fb.studentsRef, (snap) => {
                 if (localStorage.getItem('pending_students_sync') === '1') {
-                    // Local offline adds/edits/deletes win until safely uploaded.
-                    pushStudentsToFirebase();
-                    return;
+                    if (FH_APP_CFG.isFre) {
+                        pushStudentsToFirebase();
+                        return;
+                    }
+                    try { clearCloudPending('pending_students_sync'); } catch (e) {}
                 }
                 if (snap.exists()) {
                     let cloud = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
-                    const filtered = cloud.filter(s => !SAMPLE_STUDENT_IDS.includes(String(s.id)));
+                    const filtered = cloud.filter(s => s && !SAMPLE_STUDENT_IDS.includes(String(s.id)));
                     if (filtered.length !== cloud.length) { // cloud contained sample entries -> remove them in cloud too
                         applyingRemote = true;
                         fb.set(fb.studentsRef, JSON.parse(JSON.stringify(filtered))).finally(() => { applyingRemote = false; });
@@ -4807,8 +4892,15 @@
                         applyingRemote = false;
                         refreshVisibleViews();
                     }
-                } else if (students.length) {
+                } else if (FH_APP_CFG.isFre && students.length) {
                     pushStudentsToFirebase(); // empty cloud -> seed it with local data
+                } else if (!FH_APP_CFG.isFre && students.length) {
+                    applyingRemote = true;
+                    students = [];
+                    localStorage.setItem('churchStudents', '[]');
+                    idbSet('churchStudents', []);
+                    applyingRemote = false;
+                    refreshVisibleViews();
                 }
             }, (err) => { console.error('Firebase students error:', err); });
             if (unsubscribeAtt) { try { unsubscribeAtt(); } catch (e) {} }
@@ -4920,30 +5012,54 @@
                 await syncAfterOnlineAuth();
             }
         }
-        window.addEventListener('online', async () => {
-            if (!fbInitialized) await loadFirebase();
-            if (fbInitialized && fb) {
-                if (!fbReady && fhIsSessionActive()) {
-                    const u = fb.auth && fb.auth.currentUser;
-                    if (u && u.uid === FH_APP_CFG.allowedUid) {
-                        fbReady = true;
-                    } else if (fhSessionPassword) {
-                        try {
-                            const cred = await fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, fhSessionPassword);
-                            if (cred && cred.user && cred.user.uid === FH_APP_CFG.allowedUid) {
-                                fbReady = true;
-                                if (FH_APP_CFG.isFre && typeof authenticateRosterMirrors === 'function') {
-                                    authenticateRosterMirrors(fhSessionPassword).catch(() => {});
+        let _fhFlushInFlight = false;
+        function fhHasPendingCloudSync() {
+            try {
+                if (localStorage.getItem('pending_students_sync') === '1') return true;
+                if (localStorage.getItem('pending_attendance_sync') === '1') return true;
+                if (localStorage.getItem('pending_marks_sync') === '1') return true;
+                const ph = JSON.parse(localStorage.getItem('att_pending_history') || '[]');
+                if (Array.isArray(ph) && ph.length > 0) return true;
+                const pd = JSON.parse(localStorage.getItem('att_pending_hist_del') || '[]');
+                if (Array.isArray(pd) && pd.length > 0) return true;
+            } catch (e) {}
+            return false;
+        }
+        async function fhFlushPendingSyncQueue(forceFullSync = false) {
+            if (_fhFlushInFlight || !navigator.onLine) return;
+            if (!forceFullSync && !fhHasPendingCloudSync()) return;
+            _fhFlushInFlight = true;
+            try {
+                if (!fbInitialized) await loadFirebase();
+                if (fbInitialized && fb) {
+                    if (!fbReady && fhIsSessionActive()) {
+                        const u = fb.auth && fb.auth.currentUser;
+                        if (u && u.uid === FH_APP_CFG.allowedUid) {
+                            fbReady = true;
+                        } else if (fhSessionPassword) {
+                            try {
+                                const cred = await fb.signInWithEmailAndPassword(fb.auth, FH_APP_CFG.loginEmail, fhSessionPassword);
+                                if (cred && cred.user && cred.user.uid === FH_APP_CFG.allowedUid) {
+                                    fbReady = true;
                                 }
-                            }
-                        } catch (e) {}
+                            } catch (e) {}
+                        }
+                    }
+                    if (fbReady) {
+                        await syncAfterOnlineAuth();
                     }
                 }
-                if (fbReady) {
-                    await syncAfterOnlineAuth();
-                }
+            } finally {
+                _fhFlushInFlight = false;
             }
+        }
+        window.addEventListener('online', () => { fhFlushPendingSyncQueue(true); });
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && navigator.onLine) fhFlushPendingSyncQueue(false);
         });
+        setInterval(() => {
+            if (navigator.onLine && fhHasPendingCloudSync()) fhFlushPendingSyncQueue(false);
+        }, 20000);
 
         // ---- Archive (Move to History) ----
         function onArchiveClick() {
